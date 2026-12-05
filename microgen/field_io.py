@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from itertools import product
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 import numpy as np
 from scipy.ndimage import map_coordinates
 
+from ._output import temporary_output
 from .phase import Phase, _bounds_from
 from .shape import Shape
 
@@ -192,14 +192,8 @@ def write_vdb(
     grid.transform = transform
     grid.name = phase.name
 
-    # A failed export must leave any existing destination intact.
-    with NamedTemporaryFile(dir=path.parent, suffix=path.suffix, delete=False) as tmp:
-        temporary = Path(tmp.name)
-    try:
+    with temporary_output(path) as temporary:
         if nano_format:
             nano.io.writeGrid(str(temporary), nano.tools.openToNanoVDB(grid))
         else:
             vdb.write(str(temporary), grid)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
