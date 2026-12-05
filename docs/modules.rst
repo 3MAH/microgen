@@ -9,6 +9,12 @@ Phase module
    :undoc-members:
    :show-inheritance:
 
+Implicit geometry files
+-----------------------
+
+.. automodule:: microgen.field_io
+   :members: read_implicit, read_vdb, write_vdb
+
 Operations
 -----------------------------------
 

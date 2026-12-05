@@ -14,6 +14,7 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Read nTop implicit bodies and exchange bounded phases as OpenVDB or NanoVDB level sets with `microgen.field_io`.
 - `generate_volume_mesh(backend=...)` on `Shape`, `Tpms` and `Spinodoid`:
   `"vtk"` (default), `"mmg"` (VTK grid remeshed by
   `remesh_keeping_boundaries_for_fem`) or `"meshers"`, which meshes Tet4/Tet10
