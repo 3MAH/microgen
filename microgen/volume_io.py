@@ -123,24 +123,31 @@ def read_vti(
     )
 
 
-def write_vti(
-    phase: Phase, path: str | Path, *, dimensions: tuple[int, int, int]
-) -> None:
-    """Sample a bounded field at evenly spaced points along each world axis."""
+def _sample_field(phase, dimensions):
     dims = np.asarray(dimensions)
     if dims.shape != (3,) or dims.dtype.kind not in "iu" or min(dims) < 2:
         raise ValueError("dimensions must contain three integers of at least two")
     if phase.field is None:
-        raise ValueError("write_vti requires a field-backed phase")
+        raise ValueError("Expected a field-backed phase")
     lo, hi = np.asarray(phase.bounds).reshape(3, 2).T
-    spacing = (hi - lo) / (dims - 1)
-    image = pv.ImageData(dimensions=dims, spacing=spacing, origin=lo)
+    if not np.isfinite([lo, hi]).all() or np.any(hi <= lo):
+        raise ValueError("Expected finite bounds with positive spans")
     x, y = np.meshgrid(
         *(np.linspace(lo[i], hi[i], dims[i]) for i in (0, 1)), indexing="ij"
     )
     values = np.empty(dimensions, dtype=np.float64, order="F")
     for k, z in enumerate(np.linspace(lo[2], hi[2], dims[2])):
         values[:, :, k] = phase.field(x, y, np.full_like(x, z))
+    return values, lo, hi
+
+
+def write_vti(
+    phase: Phase, path: str | Path, *, dimensions: tuple[int, int, int]
+) -> None:
+    """Sample a bounded field at evenly spaced points along each world axis."""
+    values, lo, hi = _sample_field(phase, dimensions)
+    spacing = (hi - lo) / (np.asarray(dimensions) - 1)
+    image = pv.ImageData(dimensions=dimensions, spacing=spacing, origin=lo)
     image.point_data["implicit"] = values.ravel(order="F")
     image.field_data["microgen_iso"] = [phase.iso]
     with temporary_output(path) as temporary:
