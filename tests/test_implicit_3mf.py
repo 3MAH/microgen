@@ -33,7 +33,9 @@ def _evaluate_graph(function, points):
         if kind == "constant":
             ports[name + ".value"] = float(node.attrib["value"])
             continue
-        args = [ports[e.attrib["ref"]] for e in node.find("{*}in")]
+        # lib3mf may serialize the named ports in any order.
+        inputs = sorted(node.find("{*}in"), key=lambda port: port.attrib["identifier"])
+        args = [ports[port.attrib["ref"]] for port in inputs]
         if kind == "decomposevector":
             for axis, values in zip("xyz", args[0].T, strict=True):
                 ports[f"{name}.{axis}"] = values
