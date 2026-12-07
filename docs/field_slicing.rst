@@ -49,24 +49,51 @@ way to signal when the next layer is ready. The controller handles exposure
 and motion. For a scanning laser or extrusion machine, the contours still
 need a process-specific path planner.
 
-Exchanging the gyroid equation
-------------------------------
+Exchanging an implicit solid in 3MF
+-----------------------------------
 
-Install the optional ``lib3mf`` Python package (tested with 2.5) to write the
-same sheet as a 3MF implicit function graph. A reader that supports the 3MF
-Volumetric and Implicit extensions can evaluate it at its own resolution.
-The only triangles in this file define the bounding box required by 3MF.
+For a Cartesian TPMS with a constant offset, write the equation directly.
+The reader evaluates the field at its own resolution. All built-in surface
+functions support sheets and both skeletal regions. Cell size, repetitions,
+phase shift, orientation and centre follow the Microgen object.
 
 .. code-block:: python
 
-   from microgen.implicit_3mf import write_gyroid_3mf
+   from microgen.implicit_3mf import write_tpms_3mf
 
-   write_gyroid_3mf(gyroid, "gyroid.3mf", unit="millimeter")
+   diamond = Tpms(surface_function=surface_functions.schwarz_d,
+                  cell_size=6, offset=0.6)
+   write_tpms_3mf(diamond, "diamond.3mf", unit="millimeter",
+                  type_part="upper skeletal")
 
-The exporter supports the built-in Cartesian gyroid with constant sheet
-thickness, including its cell sizes, repetitions, phase shift and pose.
-Direct layer sampling also works with other callable fields, imported
-nTop bodies and sampled volumes.
+Use ``type_part="sheet"`` for a wall around the mid-surface, or
+``"lower skeletal"`` for the network on the opposite side.
+An equation-based file requires a reader that supports the 3MF Volumetric
+and Implicit extensions.
+
+For a graded lattice, a Boolean combination, or a phase imported from a
+volume, sample the bounded field on an XYZ grid. This example writes the
+same skeletal solid as a stack of 16-bit grayscale images.
+
+.. code-block:: python
+
+   from microgen.implicit_3mf import write_field_3mf
+
+   network = Phase.from_shape(diamond.as_upper_skeletal())
+   write_field_3mf(network, "diamond-volume.3mf", unit="millimeter",
+                   dimensions=(81, 81, 81))
+
+A Volumetric reader interpolates between samples to reconstruct the zero
+level. For bounds of length 6 mm, 81 samples give a spacing of 0.075 mm.
+Choose a spacing that resolves the narrowest wall or gap. Values are
+quantized relative to the largest absolute difference from the isovalue.
+Very large field values away from the boundary can therefore reduce accuracy
+near it. The images use Pillow. Both encodings triangulate only the eight
+corners of the bounding box required by 3MF.
+
+lib3mf 2.5.0 reads the sampled package in its default mode and reports two
+namespace warnings for the image resources. Its strict mode rejects these
+resources. The equation-based package also works in strict mode.
 
 Dense volume exchange
 ---------------------
