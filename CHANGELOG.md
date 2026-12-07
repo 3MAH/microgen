@@ -99,6 +99,15 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - The `[jupyter]` install extra and the Binder `Dockerfile`, which only served
   those notebooks ([#150]).
 
+### To improve
+
+- Separate the three ingredients now fused in the `Tpms` class hierarchy:
+  a periodic cell field (TPMS, `fourier_series`, spinodoid, implicit lattice),
+  a domain (box, cylinder, sphere, sweep, infill, with its coordinate map,
+  envelope and periodicity) and a part (sheet or skeletal, with its offset).
+  The Meshers adapters of `microgen/_meshers_tpms.py` only depend on the
+  domain and would then serve any cell field ([#151]).
+
 ## [2.0.0b1] - 2026-05-13
 
 First beta of 2.0, covering all changes since 1.3.2 (including the
