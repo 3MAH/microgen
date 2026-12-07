@@ -14,6 +14,8 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Export a constant-thickness gyroid as implicit 3MF, exchange VTI fields, and import NRRD densities or labels.
+- Slice bounded fields directly into XY masks or closed contours and write ASCII Common Layer Interface files.
 - Read nTop implicit bodies and exchange bounded phases as OpenVDB or NanoVDB level sets with `microgen.field_io`.
 - `generate_volume_mesh(backend=...)` on `Shape`, `Tpms` and `Spinodoid`:
   `"vtk"` (default), `"mmg"` (VTK grid remeshed by

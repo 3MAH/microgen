@@ -30,9 +30,9 @@ jobs:
       - shell: bash -el {0}
         run: |
           conda install -y -c conda-forge openvdb nanovdb
-          uv pip install --python "$CONDA_PREFIX/bin/python" . pytest
+          uv pip install --python "$CONDA_PREFIX/bin/python" . pytest pynrrd 'lib3mf>=2.5,<3' contourpy
           uv run --no-project --python "$CONDA_PREFIX/bin/python" python -c "import openvdb, nanovdb"
-          uv run --no-project --python "$CONDA_PREFIX/bin/python" python -m pytest -q tests/test_field_io.py
+          uv run --no-project --python "$CONDA_PREFIX/bin/python" python -m pytest -q tests/test_field_io.py tests/test_implicit_3mf.py tests/test_slicing.py tests/test_volume_io.py
 
   # --- Core suite: mesh + implicit-field only.  No OCP installed. ---
   # Proves `import microgen` + `.generate_vtk()` + F-rep work on VTK 9.4+
