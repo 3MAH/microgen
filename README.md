@@ -68,7 +68,7 @@ pip install 'microgen[cad]'
 pip install 'microgen[meshers]'
 ```
 
-**Everything** (CAD, Meshers and ray tracing; Meshers is skipped on Linux aarch64, where it has no wheel):
+**Everything** (CAD, Meshers and ray tracing):
 
 ```bash
 pip install 'microgen[all]'

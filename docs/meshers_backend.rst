@@ -28,7 +28,7 @@ supported by the Meshers expression compiler to use compiled evaluation.
    :language: python
 
 Sampled and mapped TPMS
-~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 The extended backend also accepts offset arrays and ``OffsetGrading`` objects.
 Their values are frozen on the original grid, including any normalization.
@@ -43,9 +43,9 @@ exports a rigid ``periodic_transform_*`` matrix instead of a constant shift.
 Parameter coordinates and named constraint masks are retained in the VTU file.
 Mapped intersections require Tet4 and one thread. On mapped and clipped domains,
 Meshers takes ``geometry_tolerance`` in absolute length units by default.
-Straight nonperiodic sweeps can adapt their named physical constraints with
-Meshers 0.2.1. Spherical domains containing poles or the origin and cylindrical
-domains touching their axis are rejected.
+Straight nonperiodic sweeps can adapt their named physical constraints.
+Spherical domains containing poles or the origin and cylindrical domains
+touching their axis are rejected.
 
 ``Infill`` and ``GradedInfill`` retain the input object's signed-distance
 envelope, which must be closed and manifold. Swept annuli require

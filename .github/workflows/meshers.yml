@@ -3,7 +3,9 @@ name: Meshers backend
 on:
   pull_request:
   push:
-    branches: ["*"]
+    # PR branches are already covered by `pull_request`; pushing to them
+    # must not run the whole matrix a second time.
+    branches: [main]
   workflow_dispatch:
 
 permissions:

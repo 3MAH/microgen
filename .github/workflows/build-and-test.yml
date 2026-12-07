@@ -71,7 +71,6 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get install libglu1-mesa
 
-      # [meshers] ships abi3 wheels for all three runners (no Linux aarch64).
       - run: uv sync --extra dev --extra cad --extra meshers
       - run: uv pip install '.[cad,meshers]'
       # worksteal: idle workers take queued tests from busy ones, so a few

@@ -50,10 +50,15 @@ def sampled_field(
         )
         nearest = None
     else:
-        interpolate = LinearNDInterpolator(points, samples)
-        nearest = NearestNDInterpolator(points, samples)
+        # The Delaunay triangulation of a clipped grid is costly: build it on
+        # the first query, so that grid-only consumers never pay for it.
+        interpolate = nearest = None
 
     def field(x, y, z):
+        nonlocal interpolate, nearest
+        if interpolate is None:
+            interpolate = LinearNDInterpolator(points, samples)
+            nearest = NearestNDInterpolator(points, samples)
         coordinates = np.broadcast_arrays(
             np.asarray(x, dtype=float),
             np.asarray(y, dtype=float),

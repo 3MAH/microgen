@@ -20,6 +20,11 @@ Changes since 2.0.0b1, on the way to 2.0.0.
   directly from the implicit field and stores periodic node pairs and boundary
   facets in `field_data`; new `[meshers]` install extra and
   `examples/TPMS/meshers/` ([#150]).
+- The Meshers backend also meshes TPMS with sampled offsets (arrays and
+  `OffsetGrading`), `CylindricalTpms`, `SphericalTpms`, `Infill`,
+  `GradedInfill` and `Sweep` (including annular sweeps with `radial_min`),
+  keeping parameter coordinates, named constraint masks and rigid periodic
+  transforms in the VTU file ([#151]).
 - `Phase.from_implicit` and `Phase.from_grid` constructors; `Phase` caches its
   sampled grid ([#144]).
 - `Phase.translate`, `Phase.rotate` and `Phase.scale` act on the implicit field,
@@ -78,6 +83,13 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - The `[all]` extra installs every optional feature (`cad`, `meshers`, `ray`)
   and no longer the development and documentation tools: contributors install
   `.[all,dev,docs]` ([#150]).
+- The `[meshers]` extra requires Meshers 0.3 (`meshers>=0.3.0,<0.4`), which also
+  ships Linux aarch64 wheels: `[all]` now installs Meshers on every platform
+  ([#151]).
+- **Breaking:** `OffsetGrading.as_field(reference_grid)` takes the grid on which
+  the grading is sampled and normalized, and the `offset` setter interpolates
+  the samples of an array or a grading instead of calling `as_field()`. An
+  offset array must hold one finite value per grid point ([#151]).
 
 ### Removed
 
@@ -193,3 +205,4 @@ Releases before 2.0 are listed on the
 [#145]: https://github.com/3MAH/microgen/pull/145
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
+[#151]: https://github.com/3MAH/microgen/pull/151

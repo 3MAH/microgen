@@ -140,7 +140,7 @@ def test_adaptive_sweep_keeps_both_sheet_constraints(monkeypatch, graded):
     def checked(field, **options):
         compiled = meshers.compile_field(field)
         # Retention is the native compiler contract used by adaptive meshing.
-        branches = compiled._intersection_fields()
+        branches = compiled.intersection_fields()
         assert branches is not None and len(branches) == 6
         half = (1.1 + 0.1 * points[:, 2] if graded else 1.1) / 2
         expected = np.maximum(
@@ -368,3 +368,41 @@ def test_full_density_sweep_adaptive_fallback_uses_only_envelope(monkeypatch, pa
         shape.generate_volume_mesh(
             type_part=part, backend="meshers", adapt=True, order=2, cells=4
         )
+
+
+def test_copy_keeps_its_field_when_the_original_is_scaled_in_place():
+    original = Tpms(gyroid, offset=0.3, resolution=8)
+    moved = original.translate((1.0, 0.0, 0.0))
+    points = np.random.default_rng(7).uniform(-0.4, 0.4, (50, 3))
+    before = moved.raw_field(*points.T)
+    original.scale(2.0, inplace=True)
+    np.testing.assert_array_equal(moved.raw_field(*points.T), before)
+
+
+@pytest.mark.parametrize(
+    "curve",
+    [
+        [[0.0, 0, 0], [0.0, 0, 0.5], [0.0, 0, 1]],
+        [[0.0, 0, 0], [0.5, 0, 0.5], [0.0, 0, 1]],
+    ],
+)
+def test_solid_sweep_envelope_is_negative_on_its_centreline(curve):
+    shape = Sweep(
+        curve_points=np.array(curve),
+        surface_function=gyroid,
+        radial_max=0.4,
+        density=0.3,
+        resolution=8,
+    )
+    envelope = shape._cell_box().require_field()
+    on_axis = np.asarray(shape.curve[len(shape.curve) // 2])[:, None]
+    assert envelope(*on_axis)[0] < -0.1
+
+
+def test_array_offset_keeps_native_scaling():
+    shape = Tpms(gyroid, offset=0.3, resolution=8)
+    shape.offset = 0.3 + 0.1 * shape.grid.points[:, 2]
+    scaled = shape.scale(2.0)
+    assert type(scaled) is Tpms
+    np.testing.assert_allclose(scaled.cell_size, 2.0)
+    np.testing.assert_allclose(scaled.offset, shape.offset)

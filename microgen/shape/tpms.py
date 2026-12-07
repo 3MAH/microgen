@@ -171,6 +171,7 @@ class Tpms(Shape):
             )
             else None
         )
+        self._parameter_offset_func: Field | None = None
         self.phase_shift = phase_shift
 
         self.grid: pv.StructuredGrid
@@ -449,12 +450,24 @@ class Tpms(Shape):
 
     def _parameter_field(self: Tpms, x, y, z):
         """Evaluate the original TPMS formula in its parameter coordinates."""
+        return self._frozen_parameter_field()(x, y, z)
+
+    def _frozen_parameter_field(self: Tpms) -> Field:
+        """Return :meth:`_parameter_field` with the current cell parameters.
+
+        The stored F-rep field must not read ``self``: a shallow copy shares
+        it, and an in-place scale of the original would change the copy.
+        """
         k_x, k_y, k_z = 2.0 * np.pi / self.cell_size
-        return self.surface_function(
-            k_x * (x + self.phase_shift[0]),
-            k_y * (y + self.phase_shift[1]),
-            k_z * (z + self.phase_shift[2]),
-        )
+        ps_x, ps_y, ps_z = self.phase_shift
+        surface_function = self.surface_function
+
+        def field(x, y, z):
+            return surface_function(
+                k_x * (x + ps_x), k_y * (y + ps_y), k_z * (z + ps_z)
+            )
+
+        return field
 
     def _inverse_coordinates(self: Tpms, x, y, z):
         """Convert local physical points to the grid's parameter coordinates."""
@@ -510,7 +523,7 @@ class Tpms(Shape):
         """Build the F-rep implicit field (SDF-normalized) for this TPMS."""
         half = 0.5 * self.cell_size * self.repeat_cell
         self._finalize_frep(
-            self._parameter_field,
+            self._frozen_parameter_field(),
             (-half[0], half[0], -half[1], half[1], -half[2], half[2]),
         )
 
@@ -556,10 +569,15 @@ class Tpms(Shape):
         :math:`F(k (x/s + \varphi)) = F(\tfrac{k}{s} (x + s \varphi))`, so the
         offset, its limits and the density are unchanged; the F-rep
         thickness scales by :math:`\min_i s_i`.  Not expressible for an
-        offset given as a callable or a grading (defined in the old frame),
-        nor for a cell without Cartesian period.
+        offset given as a callable (defined in the old frame), nor for a
+        cell without Cartesian period.
         """
-        if self._offset_func is not None or self._local_period is None:
+        # Sampled offsets (arrays, gradings) follow the grid nodes through
+        # the ``offset`` setter re-run by ``_apply_params``.
+        user_callable = (
+            self._offset_func is not None and self._parameter_offset_func is None
+        )
+        if user_callable or self._local_period is None:
             return None
         local = self._local_scale_factors(factors)
         if local is None:
@@ -2060,6 +2078,14 @@ class Sweep(Tpms):
             else (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
         )
 
+        def _radial(r: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+            # The inner wall exists only for annuli: with radial_min == 0,
+            # ``-r`` would put the envelope's zero level on the centreline.
+            outer = r - self.radial_max
+            if self.radial_min > 0:
+                return np.maximum(outer, self.radial_min - r)
+            return outer
+
         def _tube_sdf(
             x: npt.NDArray[np.float64],
             y: npt.NDArray[np.float64],
@@ -2068,8 +2094,7 @@ class Sweep(Tpms):
             if np.allclose(self._curve_T, self._curve_T[0], rtol=0, atol=1e-12):
                 s, r, _ = self._straight_local_coordinates(x, y, z)
                 return np.maximum(
-                    np.maximum(r - self.radial_max, self.radial_min - r),
-                    np.maximum(-s, s - self._curve_total_length),
+                    _radial(r), np.maximum(-s, s - self._curve_total_length)
                 )
             shape = x.shape
             pts = np.column_stack([x.ravel(), y.ravel(), z.ravel()])
@@ -2084,7 +2109,7 @@ class Sweep(Tpms):
                 (pts - self.curve[-1]) @ self._curve_T[-1],
             )
             return np.maximum(
-                np.maximum(r.ravel() - self.radial_max, self.radial_min - r.ravel()),
+                _radial(r.ravel()),
                 np.maximum(low, high),
             ).reshape(shape)
 
@@ -2313,7 +2338,7 @@ class Infill(Tpms):
         """
         bounds_arr = np.array(self.obj.bounds, dtype=float)
         bounds: BoundsType = tuple(bounds_arr.tolist())
-        self._finalize_frep(self._parameter_field, bounds)
+        self._finalize_frep(self._frozen_parameter_field(), bounds)
 
     def _cell_box(self: Infill) -> Shape:
         """
