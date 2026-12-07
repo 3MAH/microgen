@@ -21,11 +21,10 @@ TEST_DEFAULT_SURFACE_FUNCTION = microgen.surface_functions.gyroid
 
 
 def _get_microgen_surface_functions() -> list[str]:
-    """List the actual TPMS surface functions in microgen.surface_functions.
+    """List TPMS functions defined here, excluding imported helpers.
 
-    Filters out non-TPMS callables exposed via re-import (autograd ``cos``/``sin``)
-    that take fewer than 3 args and would crash when invoked as ``f(x,y,z)``,
-    and ``fourier_series``, a factory returning a surface function.
+    ``fourier_series`` is excluded too: it is a factory returning a surface
+    function, not a surface function itself.
     """
     return [
         name
