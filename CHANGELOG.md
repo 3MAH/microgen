@@ -20,6 +20,11 @@ Changes since 2.0.0b1, on the way to 2.0.0.
   directly from the implicit field and stores periodic node pairs and boundary
   facets in `field_data`; new `[meshers]` install extra and
   `examples/TPMS/meshers/` ([#150]).
+- The Meshers backend also meshes TPMS with sampled offsets (arrays and
+  `OffsetGrading`), `CylindricalTpms`, `SphericalTpms`, `Infill`,
+  `GradedInfill` and `Sweep` (including annular sweeps with `radial_min`),
+  keeping parameter coordinates, named constraint masks and rigid periodic
+  transforms in the VTU file ([#151]).
 - `Phase.from_implicit` and `Phase.from_grid` constructors; `Phase` caches its
   sampled grid ([#144]).
 - `Phase.translate`, `Phase.rotate` and `Phase.scale` act on the implicit field,
@@ -78,6 +83,13 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - The `[all]` extra installs every optional feature (`cad`, `meshers`, `ray`)
   and no longer the development and documentation tools: contributors install
   `.[all,dev,docs]` ([#150]).
+- The `[meshers]` extra requires Meshers 0.3 (`meshers>=0.3.0,<0.4`), which also
+  ships Linux aarch64 wheels: `[all]` now installs Meshers on every platform
+  ([#151]).
+- **Breaking:** `OffsetGrading.as_field(reference_grid)` takes the grid on which
+  the grading is sampled and normalized, and the `offset` setter interpolates
+  the samples of an array or a grading instead of calling `as_field()`. An
+  offset array must hold one finite value per grid point ([#151]).
 
 ### Removed
 
@@ -86,6 +98,15 @@ Changes since 2.0.0b1, on the way to 2.0.0.
   Binder badge.
 - The `[jupyter]` install extra and the Binder `Dockerfile`, which only served
   those notebooks ([#150]).
+
+### To improve
+
+- Separate the three ingredients now fused in the `Tpms` class hierarchy:
+  a periodic cell field (TPMS, `fourier_series`, spinodoid, implicit lattice),
+  a domain (box, cylinder, sphere, sweep, infill, with its coordinate map,
+  envelope and periodicity) and a part (sheet or skeletal, with its offset).
+  The Meshers adapters of `microgen/_meshers_tpms.py` only depend on the
+  domain and would then serve any cell field ([#151]).
 
 ## [2.0.0b1] - 2026-05-13
 
@@ -193,3 +214,4 @@ Releases before 2.0 are listed on the
 [#145]: https://github.com/3MAH/microgen/pull/145
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
+[#151]: https://github.com/3MAH/microgen/pull/151

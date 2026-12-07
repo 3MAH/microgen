@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-meshers = ["meshers>=0.2.0,<0.3"]
+meshers = ["meshers>=0.3.0,<0.4"]
 # CAD backend: OCCT via cadquery-ocp-novtk (no cadquery, no bundled VTK; we
 # use VTK via PyVista already).  Installing this extra unlocks
 # Shape.generate(), Phase, fuse_shapes, lattice CAD, etc., and ships cp314
@@ -64,11 +64,9 @@ ray = [
     "trimesh",
     "embreex",
 ]
-# Every user feature; contributors add [dev,docs]. meshers has no Linux aarch64
-# wheel: skip it there so that [all] still installs.
+# Every user feature; contributors add [dev,docs].
 all = [
-    "microgen[cad, ray]",
-    "microgen[meshers]; sys_platform != 'linux' or platform_machine != 'aarch64'",
+    "microgen[cad, meshers, ray]",
 ]
 
 [project.urls]

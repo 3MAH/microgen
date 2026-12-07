@@ -14,8 +14,7 @@ The core install covers implicit fields (F-rep), TPMS and surface meshes. The
 for BREP solids, STEP export, Phase CAD operations and periodic gmsh meshes.
 The ``[meshers]`` extra adds the Meshers backend of
 ``generate_volume_mesh(backend="meshers")``, which meshes tetrahedra directly
-from the implicit field (wheels for Linux x86-64, macOS and Windows). ``[all]``
-installs every optional feature; on Linux aarch64 it skips Meshers.
+from the implicit field. ``[all]`` installs every optional feature.
 
 .. tab-set::
 
