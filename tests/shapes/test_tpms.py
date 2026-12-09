@@ -23,14 +23,14 @@ TEST_DEFAULT_SURFACE_FUNCTION = microgen.surface_functions.gyroid
 def _get_microgen_surface_functions() -> list[str]:
     """List TPMS functions defined here, excluding imported helpers.
 
-    ``fourier_series`` is excluded too: it is a factory returning a surface
-    function, not a surface function itself.
+    ``fourier_series`` and ``fit_fourier_series`` are excluded too: they build
+    a surface function or its coefficients, they are not surface functions.
     """
     return [
         name
         for name, fn in getmembers(microgen.surface_functions, isfunction)
         if fn.__module__ == microgen.surface_functions.__name__
-        and name != "fourier_series"
+        and name not in {"fourier_series", "fit_fourier_series"}
     ]
 
 

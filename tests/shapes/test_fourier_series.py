@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from microgen.shape import Tpms, surface_functions
-from microgen.shape.surface_functions import fourier_series
+from microgen.shape.surface_functions import fit_fourier_series, fourier_series
 
 GYROID_MODES = [(1, 1, 0), (1, -1, 0), (0, 1, 1), (0, 1, -1), (1, 0, 1), (-1, 0, 1)]
 
@@ -90,6 +90,101 @@ def test_tpms_from_fourier_series_fits_density():
     )
     geometry = Tpms(surface_function=field, density=0.3, resolution=30)
     assert geometry.sheet.volume == pytest.approx(0.3, rel=1e-2)
+
+
+def test_fit_recovers_gyroid_modes():
+    """A least-squares fit of gyroid samples gives back its six modes."""
+    points = np.random.default_rng(2).uniform(-np.pi, np.pi, (200, 3))
+    fit = fit_fourier_series(points, surface_functions.gyroid(*points.T))
+
+    kept = fit.amplitudes > 1e-9
+    assert {tuple(m) for m in fit.modes[kept]} == {
+        (0, 1, -1),
+        (0, 1, 1),
+        (1, -1, 0),
+        (1, 0, -1),
+        (1, 0, 1),
+        (1, 1, 0),
+    }
+    np.testing.assert_allclose(fit.amplitudes[kept], 0.5, atol=1e-12)
+    x, y, z = _random_points()
+    np.testing.assert_allclose(
+        fourier_series(*fit)(x, y, z), surface_functions.gyroid(x, y, z), atol=1e-12
+    )
+
+
+def test_fit_hermite_transition_is_c1_on_whole_planes():
+    """Values and z-derivatives on 5 x 5 nodes give a C1 join on whole planes."""
+    gyroid_series = _gyroid_series()
+
+    def schwarz_p(x, y, z):
+        return np.cos(2 * x) + np.cos(2 * y) + np.cos(2 * z)
+
+    def d_gyroid_dz(x, y, z):
+        return np.cos(y) * np.cos(z) - np.sin(z) * np.sin(x)
+
+    def d_schwarz_p_dz(x, y, z):
+        return -2 * np.sin(2 * z)
+
+    nodes = 2 * np.pi * np.arange(5) / 5
+    xy = np.stack(np.meshgrid(nodes, nodes), -1).reshape(-1, 2)
+    low = np.column_stack([xy, np.full(25, -0.5 * np.pi)])
+    high = np.column_stack([xy, np.full(25, 0.5 * np.pi)])
+    fit = fit_fourier_series(
+        np.vstack([low, high]),
+        np.concatenate([gyroid_series(*low.T), schwarz_p(*high.T)]),
+        max_harmonic=2,
+        derivatives=[
+            (2, low, d_gyroid_dz(*low.T)),
+            (2, high, d_schwarz_p_dz(*high.T)),
+        ],
+    )
+    morph = fourier_series(*fit)
+    d_morph = fourier_series(
+        fit.modes, fit.amplitudes * fit.modes[:, 2], fit.phases + 0.5 * np.pi
+    )
+
+    x, y, _ = _random_points()
+    for z0, f, df in [
+        (-0.5 * np.pi, gyroid_series, d_gyroid_dz),
+        (0.5 * np.pi, schwarz_p, d_schwarz_p_dz),
+    ]:
+        z = np.full_like(x, z0)
+        np.testing.assert_allclose(morph(x, y, z), f(x, y, z), atol=1e-10)
+        np.testing.assert_allclose(d_morph(x, y, z), df(x, y, z), atol=1e-10)
+
+
+def test_fit_with_few_points_interpolates_them():
+    """With fewer conditions than coefficients, the given values are exact."""
+    points = np.random.default_rng(3).uniform(-np.pi, np.pi, (10, 3))
+    values = np.random.default_rng(4).normal(size=10)
+    fit = fit_fourier_series(points, values, max_harmonic=2)
+    np.testing.assert_allclose(fourier_series(*fit)(*points.T), values, atol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"points": [[0.0, 0.0]], "values": [1.0]}, "shape"),
+        ({"points": [[0.0, 0.0, 0.0]], "values": [1.0, 2.0]}, "shape"),
+        (
+            {"points": [[0.0, 0.0, 0.0]], "values": [1.0], "max_harmonic": -1},
+            "non-negative",
+        ),
+        (
+            {
+                "points": [[0.0, 0.0, 0.0]],
+                "values": [1.0],
+                "derivatives": [(3, [[0.0, 0.0, 0.0]], [1.0])],
+            },
+            "axis",
+        ),
+    ],
+)
+def test_fit_rejects_invalid_input(kwargs, match):
+    """Malformed points, values, harmonic or axis raise ValueError."""
+    with pytest.raises(ValueError, match=match):
+        fit_fourier_series(**kwargs)
 
 
 @pytest.mark.parametrize(
