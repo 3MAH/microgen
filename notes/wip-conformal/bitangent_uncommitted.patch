@@ -1,0 +1,66 @@
+diff --git a/examples/TPMS/bitangent_sheet_strut.py b/examples/TPMS/bitangent_sheet_strut.py
+index 2ffe23e..6b16868 100644
+--- a/examples/TPMS/bitangent_sheet_strut.py
++++ b/examples/TPMS/bitangent_sheet_strut.py
+@@ -21,9 +21,18 @@ Fourier series fitted by
+    :math:`z`-derivative on 5 x 5 nodes of :math:`z = -\\pi/2`, and to the struts
+    and their :math:`z`-derivative on :math:`z = \\pi/2`.  Five equispaced nodes
+    resolve the harmonics -2 to 2, so these 100 conditions make the join
+-   :math:`C^1` on the whole planes.  The 25 remaining coefficients give the
+-   smoothest series; faitps sets the field to 0 on 25 more points instead,
+-   which forces the surface through them.
++   :math:`C^1` on the whole planes.  They do not say where the struts go:
++   left free, the 25 remaining coefficients give the smoothest series, which
++   stays positive (empty) and leaves the struts hanging above the sheet.
++   faitps sets the field to 0 on 25 more points, which connects the two
++   parts but forces the surface through these points, giving a solid wall.
++   For each in-plane mode, these conditions leave one free function of
++   :math:`z`, :math:`1 + \\cos 2z`, which vanishes with its derivative on
++   both planes.  Here, one point, the centre of the vertical strut at
++   :math:`z = 0`, takes the value of the strut field, so the struts go down
++   into the sheet; the other free coefficients stay the smoothest.  More
++   points on the axis would over-constrain these functions and break the
++   :math:`C^1` join.
+ 
+ The transition is made between the thickened fields themselves, because the
+ part changes from a sheet to a skeletal: unlike a transition between two
+@@ -54,8 +63,11 @@ def derivative(fit, axis):
+ 
+ # 1. Struts
+ corners = np.array(list(product([-1.0, 1.0], repeat=3)))
++# Tube points stay away from the node at the centre (|h| < pi/3) and from the
++# corners (|h| = pi), where the values are imposed separately.
++heights = -PI + PI * np.arange(1, 9) / 12
+ angle, height = np.meshgrid(
+-    np.linspace(-PI, PI, 16, endpoint=False), np.linspace(-PI, PI, 16)
++    np.linspace(-PI, PI, 16, endpoint=False), np.concatenate([heights, -heights])
+ )
+ ring = 0.5 * np.column_stack([np.cos(angle).ravel(), np.sin(angle).ravel()])
+ h = height.ravel()
+@@ -85,10 +97,11 @@ strut, sheet = fourier_series(*strut_fit), fourier_series(*sheet_fit)
+ xy = np.stack(np.meshgrid(nodes, nodes), -1).reshape(-1, 2)
+ low = np.column_stack([xy, np.full(25, -0.5 * PI)])
+ high = np.column_stack([xy, np.full(25, 0.5 * PI)])
++strut_axis = np.zeros((1, 3))  # centre of the vertical strut, mid-transition
+ morph = fourier_series(
+     *fit_fourier_series(
+-        np.vstack([low, high]),
+-        np.concatenate([sheet(*low.T), strut(*high.T)]),
++        np.vstack([low, high, strut_axis]),
++        np.concatenate([sheet(*low.T), strut(*high.T), strut(*strut_axis.T)]),
+         max_harmonic=2,
+         derivatives=[
+             (2, low, derivative(sheet_fit, 2)(*low.T)),
+@@ -107,10 +120,8 @@ def field(x, y, z):
+     )
+ 
+ 
+-shape = from_field(
+-    field, bounds=(-2 * PI, 2 * PI, -2 * PI, 2 * PI, -2.5 * PI, 2.5 * PI)
+-)
+-mesh = shape.generate_surface_mesh(resolution=100)
++shape = from_field(field, bounds=(-3 * PI, 3 * PI) * 3)
++mesh = shape.generate_surface_mesh(resolution=120)
+ 
+ # %%
+ mesh.plot(smooth_shading=True, color="#ef7d2d")
