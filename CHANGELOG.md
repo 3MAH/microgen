@@ -14,6 +14,7 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Read nTop implicit bodies as field-backed phases with `microgen.field_io.read_implicit` ([#162]).
 - `generate_volume_mesh(backend=...)` on `Shape`, `Tpms` and `Spinodoid`:
   `"vtk"` (default), `"mmg"` (VTK grid remeshed by
   `remesh_keeping_boundaries_for_fem`) or `"meshers"`, which meshes Tet4/Tet10
@@ -215,3 +216,4 @@ Releases before 2.0 are listed on the
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
+[#162]: https://github.com/3MAH/microgen/pull/162
