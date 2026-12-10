@@ -133,6 +133,20 @@ Export to VTK:
    sheet.save('gyroid_sheet.vtk')
 
 
+Implicit geometry files
+-----------------------
+
+To read a native nTop body, install the
+`nTop Core Python package <https://docs.ntop.com/Product-Documentation/ntop-core/python-package>`_
+and its native library. Coordinates, bounds and field values are in metres.
+
+.. code-block:: python
+
+   from microgen.field_io import read_implicit
+
+   body = read_implicit("part.implicit")
+   value_at_origin = body.field(0, 0, 0)
+
 Next Steps
 ----------
 
