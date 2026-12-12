@@ -2,11 +2,12 @@
 Graded Laguerre foam
 ====================
 
-This block has finer pores on the left. The same thickness along every
-strut gives the fine end more solid material per unit volume.
+Pores grow from left to right along x. The two ends are bounded so the
+fine and coarse regions stay separate. Across y and z the block repeats,
+with each cut strut continuing on the opposite face.
 
 .. image:: /_static/examples/graded_foam.png
-   :alt: Silver open-cell block with pores growing from left to right.
+   :alt: Graded foam with open sides that repeat across the width and height.
 
 Start with a particle size distribution (PSD) by number. FIRE separates
 the spheres. Each sphere then owns the points where squared distance to
@@ -17,12 +18,13 @@ these Laguerre cells to make the foam.
    :alt: The same graded block as packed spheres, Laguerre cells and struts.
 
 Purple marks the smallest spheres and yellow the largest. Each cell has
-the color of its sphere. The rendering separates the cells slightly to
-show their faces. In the model they fill the entire box.
+the color of its sphere. Spheres and cells that cross a periodic face
+reappear on the opposite side. The rendering separates the cells slightly
+to show their faces. In the model they fill the entire box.
 
 The sphere packing occupies 43% of the box. At a strut diameter of
-0.038, the foam occupies about 10.7%. Cutting the mesh into three equal
-lengths gives solid fractions of 17.9%, 8.5% and 5.7% from left to right
+0.038, the foam occupies about 12.4%. Cutting the mesh into three equal
+lengths gives solid fractions of 20.1%, 10.3% and 6.9% from left to right
 at a resolution of 720 intervals along x.
 """
 
@@ -33,6 +35,8 @@ import numpy as np
 import pyvista as pv
 
 from microgen import Rve, Tessellation, pack_spheres
+
+DEFAULT_PERIODIC = "yz"
 
 # %%
 # A uniform PSD spans 1 ± spread. For a lognormal PSD, spread is the
@@ -47,7 +51,7 @@ def graded_foam(
     spread=0.55,
     fraction=0.43,
     seed=0,
-    periodic="none",
+    periodic=DEFAULT_PERIODIC,
     grade="x",
     thickness=0.038,
     blend=0.032,
@@ -82,8 +86,9 @@ def graded_foam(
 
 
 # %%
-# For a one-way gradient along x, keep the ends bounded. Set
-# ``periodic="yz"`` to repeat the block across its width and height.
+# The default ``periodic="yz"`` applies to both the packing and the
+# Laguerre cells. Only the two x ends have struts along the wall edges.
+# Use ``periodic="none"`` for a block bounded on all six faces.
 # With ``periodic="xyz"`` the smallest spheres start at both ends and the
 # largest in the middle. FIRE can move spheres across the initial layers.
 #
@@ -93,7 +98,7 @@ def graded_foam(
 # the density at a finer resolution before using it for design.
 #
 # Keeping the packing fixed and increasing the diameter from 0.038 to
-# 0.055 raises the measured solid fraction from 10.7% to 18.3% at 540
+# 0.055 raises the measured solid fraction from 12.4% to 20.8% at 540
 # intervals along x. Short struts can merge as they thicken.
 #
 # .. image:: /_static/examples/foam_thicker.png
@@ -125,7 +130,11 @@ if __name__ == "__main__" and not pv.BUILDING_GALLERY:
     parser.add_argument("--psd", choices=("uniform", "lognormal"), default="uniform")
     parser.add_argument("--spread", type=float, default=0.55)
     parser.add_argument("--fraction", type=float, default=0.43)
-    parser.add_argument("--periodic", default="none", help="none, x, yz, xyz, etc.")
+    parser.add_argument(
+        "--periodic",
+        default=DEFAULT_PERIODIC,
+        help="Periodic axes (default: %(default)s). Use none for hard walls.",
+    )
     parser.add_argument("--grade", choices=("none", "x", "y", "z"), default="x")
     parser.add_argument("--thickness", type=float, default=0.038, help="Strut diameter")
     parser.add_argument("--blend", type=float, default=0.032)

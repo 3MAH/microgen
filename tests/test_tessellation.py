@@ -70,17 +70,27 @@ def test_periodic_grid_counts_and_wrapping():
     np.testing.assert_allclose(shifted.cell_volumes, d.cell_volumes)
 
 
-@pytest.mark.parametrize("weighted", [False, True])
-def test_periodic_mesh_pairs(weighted):
-    box = Rve(dim=(2, 1, 1))
-    packing = pack_spheres(box, np.linspace(0.7, 1.3, 24), volume_fraction=0.43)
+@pytest.mark.parametrize(
+    ("weighted", "grading_axis"), [(False, None), (True, None), (True, 0)]
+)
+def test_periodic_mesh_pairs(weighted, grading_axis):
+    box = Rve(dim=(2, 1, 1), pbc=(grading_axis is None, True, True))
+    packing = pack_spheres(
+        box, np.linspace(0.7, 1.3, 24), volume_fraction=0.43, grading_axis=grading_axis
+    )
     d = Tessellation(packing.centers, box, radii=packing.radii if weighted else None)
     assert len(d.vertices) - len(d.edges) + len(d.faces) == len(d.cells)
     assert d.cell_volumes.sum() == pytest.approx(2, abs=1e-12)
     mesh = d.open_cell_foam(0.045).generate_surface_mesh(resolution=112)
     assert mesh.is_all_triangles and mesh.n_open_edges == 0
     assert len(np.unique(mesh.points, axis=0)) == mesh.n_points
-    for axis in range(3):
+    for axis, periodic in enumerate(box.pbc):
+        # Only bounded faces contribute wall edges to the strut network.
+        for side in (box.min_point[axis], box.max_point[axis]):
+            on_face = np.isclose(d.edges[:, :, axis], side, atol=1e-12, rtol=0)
+            assert np.any(on_face.all(axis=1)) == (not periodic)
+        if not periodic:
+            continue
         a, b = (
             np.delete(mesh.points[mesh.points[:, axis] == face[axis]], axis, axis=1)
             for face in (box.min_point, box.max_point)
