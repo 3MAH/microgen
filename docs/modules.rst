@@ -25,6 +25,18 @@ Rve
    :undoc-members:
    :show-inheritance:
 
+Sphere packing
+-----------------------------------
+
+.. automodule:: microgen.packing
+   :members:
+
+Tessellation
+-----------------------------------
+
+.. automodule:: microgen.tessellation
+   :members:
+
 Periodic
 -----------------------------------
 

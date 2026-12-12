@@ -3,5 +3,5 @@
 Lattices
 --------
 
-Preset and custom strut-based lattices, octet-truss with a periodic mesh, and
-honeycomb.
+Build strut lattices, honeycombs and open-cell foams. Compare periodic
+Voronoi and Laguerre foams from the same sphere packing.

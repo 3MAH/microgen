@@ -20,8 +20,6 @@ from scipy.spatial.transform import Rotation
 from ...cad import CadShape
 from ...mesh import mesh, mesh_periodic
 from ...operations import fuse_shapes
-from ...periodic import periodic_split_and_translate
-from ...phase import Phase
 from ...rve import Rve
 from ..box import Box
 from ..cylinder import Cylinder
@@ -270,6 +268,10 @@ class AbstractLattice(Shape):
 
     def _generate_cad(self, **_: KwargsGenerateType) -> CadShape:
         """Generate a strut-based lattice CAD shape using the given parameters."""
+        # Phase imports shape transforms during package initialization.
+        from ...periodic import periodic_split_and_translate
+        from ...phase import Phase
+
         list_phases: list[Phase] = []
         list_periodic_phases: list[Phase] = []
 
@@ -356,6 +358,8 @@ class AbstractLattice(Shape):
         :param periodic: enforce periodicity via :func:`mesh_periodic`
         :return: surface ``pv.PolyData`` extracted from the tet mesh
         """
+        from ...phase import Phase
+
         params = (size, order, periodic)
         if self._vtk_shape is not None:
             cached_params, cached_mesh = self._vtk_shape

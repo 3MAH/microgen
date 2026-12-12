@@ -2,18 +2,25 @@
 Voronoi gyroid
 ==============
 
-Intersect each cell of a Voronoi tessellation with a gyroid sheet, then mesh
-the resulting phases with gmsh.
+Intersect each cell of a weighted Voronoi (Laguerre) tessellation with a
+gyroid sheet, then mesh the resulting phases with gmsh.
 
 Requires the CAD backend: ``pip install microgen[cad]``.
 """
 
-from microgen import Neper, Phase, Tpms, mesh
+from pathlib import Path
+
+import numpy as np
+import pyvista as pv
+
+from microgen import Phase, Rve, Tessellation, Tpms, mesh
 from microgen.cad import make_compound
 from microgen.shape import surface_functions
 
-tess_file = "voronoi.tess"
-polyhedra = Neper.voronoi_from_tess_file(tess_file)
+directory = Path.cwd() if pv.BUILDING_GALLERY else Path(__file__).parent
+sites = np.loadtxt(directory / "sites.txt")
+rve = Rve(center=(0.5, 0.5, 0.5), dim=1, pbc=False)
+polyhedra = Tessellation.from_spheres(sites[:, :3], sites[:, 3], rve).cells
 
 gyroid = Tpms(
     center=(0.5, 0.5, 0.5),
