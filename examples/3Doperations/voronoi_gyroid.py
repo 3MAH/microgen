@@ -8,19 +8,16 @@ gyroid sheet, then mesh the resulting phases with gmsh.
 Requires the CAD backend: ``pip install microgen[cad]``.
 """
 
-from pathlib import Path
-
 import numpy as np
-import pyvista as pv
 
-from microgen import Phase, Rve, Tessellation, Tpms, mesh
+from microgen import Phase, Rve, Tessellation, Tpms, mesh, pack_spheres
 from microgen.cad import make_compound
 from microgen.shape import surface_functions
 
-directory = Path.cwd() if pv.BUILDING_GALLERY else Path(__file__).parent
-sites = np.loadtxt(directory / "sites.txt")
 rve = Rve(center=(0.5, 0.5, 0.5), dim=1, pbc=False)
-polyhedra = Tessellation.from_spheres(sites[:, :3], sites[:, 3], rve).cells
+sizes = np.random.default_rng(42).uniform(0.7, 1.3, 100)
+spheres = pack_spheres(rve, sizes, volume_fraction=0.4)
+polyhedra = Tessellation.from_spheres(spheres.centers, spheres.radii, rve).cells
 
 gyroid = Tpms(
     center=(0.5, 0.5, 0.5),

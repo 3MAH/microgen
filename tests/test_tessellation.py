@@ -1,7 +1,6 @@
 """Analytical cell geometry and independent periodic seam checks."""
 
 from itertools import product
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -25,14 +24,18 @@ def test_tangent_spheres_power_bisector():
     assert len(weighted.edges) == 20
 
 
-def test_reference_weighted_cells():
-    sites = np.loadtxt(Path(__file__).parents[1] / "examples/3Doperations/sites.txt")
+def test_weighted_cells_reconstruct_box():
     box = Rve(center=(0.5, 0.5, 0.5), pbc=False)
-    d = Tessellation.from_spheres(sites[:, :3], sites[:, 3], box)
-    assert len(d.vertices) == 495
+    sizes = np.random.default_rng(42).uniform(0.7, 1.3, 100)
+    spheres = pack_spheres(box, sizes, volume_fraction=0.4)
+    d = Tessellation.from_spheres(spheres.centers, spheres.radii, box)
+    assert len(d.cells) == 100
     assert d.cell_volumes.sum() == pytest.approx(1, abs=1e-12)
-    target = np.array([0.505133638038, 0.228943237797, 0.573992757174])
-    assert np.linalg.norm(d.vertices - target, axis=1).min() < 1e-11
+    # Every corner belongs to its cell's generator under the power metric.
+    for i, cell in enumerate(d.cells):
+        delta = np.asarray(cell.dic["vertices"])[:, None] - spheres.centers
+        power = np.sum(delta**2, axis=2) - spheres.radii**2
+        np.testing.assert_allclose(power[:, i], power.min(axis=1), atol=1e-12)
 
 
 @pytest.mark.parametrize("pbc", list(product([False, True], repeat=3)))

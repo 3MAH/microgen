@@ -59,6 +59,21 @@ def _contacts(x, radii, dim, periodic, pairs):
     return force, float(max(overlap.max(initial=0), wall.max()))
 
 
+def _grade_centers(x, radii, dim, periodic, axis):
+    """Allocate initial layers by sphere volume to avoid crowding large grains."""
+    order = np.argsort(radii, kind="stable")
+    volume = radii[order] ** 3
+    depth = (np.cumsum(volume) - volume / 2) / volume.sum()
+    if periodic[axis]:
+        # Alternate between the two faces, meeting in the middle.
+        side = np.where(np.arange(len(order)) % 2, 1, -1)
+        position = side * (1 - depth) * dim[axis] / 2
+    else:
+        limit = dim[axis] / 2 - radii[order]
+        position = np.clip((depth - 0.5) * dim[axis], -limit, limit)
+    x[order, axis] = position
+
+
 def pack_spheres(
     rve: Rve,
     radii: npt.ArrayLike,
@@ -66,6 +81,7 @@ def pack_spheres(
     volume_fraction: float | None = None,
     seed: int | None = 0,
     initial_centers: npt.ArrayLike | None = None,
+    grading_axis: int | None = None,
     tolerance: float = 1e-8,
     max_steps: int = 10000,
 ) -> SpherePacking:
@@ -75,6 +91,13 @@ def pack_spheres(
     are relative sizes, scaled together once before relaxation. Otherwise
     they are physical lengths. The RVE selects periodic or hard walls per
     axis. Initial centers, if provided, are in world coordinates.
+
+    Set ``grading_axis`` to 0, 1 or 2 for x, y or z. At a hard wall,
+    sizes increase from the lower face to the upper face. On a periodic
+    axis, sizes increase from both faces toward the middle. Grading sets
+    initial positions only. FIRE can move spheres across layers and keeps
+    the radius order in the returned arrays. Omit ``initial_centers``
+    when using grading.
 
     FIRE (Bitzek et al., doi:10.1103/PhysRevLett.97.170201) minimizes a
     quadratic overlap penalty with unit masses and stiffness. The stopping
@@ -102,9 +125,20 @@ def pack_spheres(
         raise ValueError("A sphere diameter exceeds the smallest box dimension")
 
     periodic = np.asarray(rve.pbc)
+    if grading_axis is not None:
+        if (
+            not isinstance(grading_axis, (int, np.integer))
+            or isinstance(grading_axis, bool)
+            or grading_axis not in (0, 1, 2)
+        ):
+            raise ValueError("grading_axis must be 0, 1 or 2")
+        if initial_centers is not None:
+            raise ValueError("grading_axis and initial_centers are mutually exclusive")
     if initial_centers is None:
         extent = dim / 2 - r[:, None] * ~periodic
         x = np.random.default_rng(seed).uniform(-extent, extent)
+        if grading_axis is not None:
+            _grade_centers(x, r, dim, periodic, grading_axis)
     else:
         x = np.asarray(initial_centers, dtype=float)
         if x.shape != (len(r), 3) or not np.isfinite(x).all():

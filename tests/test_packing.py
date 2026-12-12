@@ -30,6 +30,32 @@ def test_particle_and_wall_gaps(pbc):
         assert gap.min() >= -tol
 
 
+@pytest.mark.parametrize("axis", [0, 1, 2])
+@pytest.mark.parametrize("wrap", [False, True])
+def test_graded_packing(axis, wrap):
+    box = Rve(dim=np.roll([3, 1, 1], axis), center=(1, 2, 3), pbc=wrap)
+    sizes = np.random.default_rng(42).uniform(0.5, 1.5, 120)
+    packed = pack_spheres(box, sizes, volume_fraction=0.4, grading_axis=axis)
+    np.testing.assert_allclose(packed.radii / packed.radii[0], sizes / sizes[0])
+    position = packed.centers[:, axis] - box.center[axis]
+    depth = -np.abs(position) if wrap else position
+    assert np.corrcoef(depth, sizes)[0, 1] > 0.8
+    if wrap:
+        for side in (-1, 1):
+            assert (
+                sizes[position * side > 1].mean() < sizes[np.abs(position) < 0.5].mean()
+            )
+    assert packed.max_overlap <= 2e-8 * packed.radii.min()
+    assert packed.volume_fraction == pytest.approx(0.4)
+
+
+def test_invalid_grading():
+    with pytest.raises(ValueError, match="grading_axis"):
+        pack_spheres(Rve(), [0.1], grading_axis=3)
+    with pytest.raises(ValueError, match="initial_centers"):
+        pack_spheres(Rve(), [0.1], grading_axis=0, initial_centers=[[0, 0, 0]])
+
+
 def test_seam_pair_and_reproducibility():
     box = Rve()
     x = [[0.45, 0, 0], [-0.45, 0, 0]]
