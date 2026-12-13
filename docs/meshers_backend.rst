@@ -103,3 +103,37 @@ to resolve the struts across the shorter sides.
 
 .. image:: /_static/examples/graded_meshers.png
    :alt: Mesh of a graded foam with smaller pores at the left end.
+
+Periodic grains
+~~~~~~~~~~~~~~~
+
+Use the same periodic axes for the packing and the Tet4 mesh. Grain IDs
+follow the sites across the box faces. The mesh must span the full RVE
+along each periodic axis. Rotated boxes and mapped meshes are unsupported.
+
+.. code-block:: python
+
+   import numpy as np
+   from microgen import Rve, Tessellation, Tpms, pack_spheres
+   from microgen.shape.surface_functions import gyroid
+
+   box = Rve(center=(0.5, 0.5, 0.5), pbc=True)
+   sizes = np.random.default_rng(42).uniform(0.7, 1.3, 12)
+   spheres = pack_spheres(box, sizes, volume_fraction=0.4)
+   cells = Tessellation.from_spheres(spheres.centers, spheres.radii, box)
+   sheet = Tpms(gyroid, center=box.center, offset=0.5).generate_volume_mesh(
+       type_part="sheet", backend="meshers", cells=24, periodic=box.pbc
+   )
+   grains = cells.partition_mesh(
+       sheet, quality_target=0.2, require_target=False, max_surface_displacement=0.01
+   )
+   print(grains.field_data["meshers_below_threshold"])
+
+.. image:: /_static/examples/periodic_grains.png
+   :alt: Two copies of the gyroid with matching grain colors across the join.
+
+Omit the quality and displacement options for exact subdivision. With a
+quality target, Meshers raises an error if any mean ratio falls short.
+The example accepts a best-effort result so you can inspect the count,
+``meshers_minimum_mean_ratio`` and ``meshers_grain_volumes``. Allowing
+surface motion can change the total volume and individual grain volumes.
