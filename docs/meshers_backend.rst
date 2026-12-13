@@ -3,9 +3,20 @@
 Volume meshes with Meshers
 ==========================
 
-Install the optional backend with ``pip install 'microgen[meshers]'``.
+Install the optional Meshers 0.4 backend with ``pip install 'microgen[meshers]'``.
 These examples export tetrahedral volume meshes as VTU files, retaining
 periodic node pairs and boundary facets.
+
+Microgen requests one worker by default. Pass ``threads=None`` to let
+Meshers choose the worker count for native and compiled fields. NumPy
+callbacks and retained intersections still run serially. Mapped and clipped
+domains require one worker.
+
+The VTU file keeps the diagnostics reported by the backend in
+``grid.field_data``. Look for ``meshers_threads``, ``meshers_evaluator``
+and ``meshers_defeaturing_moves``. The last counts surface moves during
+quality correction. Meshers checks distances at samples. Compare small
+features with a finer reference when geometry accuracy matters.
 
 For a ``Tpms`` with a constant offset, the mesh is periodic on the three axes
 by default, and ``geometry_tolerance`` is relative to the smallest
@@ -64,3 +75,31 @@ These qualified cases do not establish readiness for arbitrary sweep curves.
 
 .. literalinclude:: ../examples/TPMS/meshers/extended_tpms.py
    :language: python
+
+Periodic foams
+~~~~~~~~~~~~~~
+
+.. code-block:: python
+
+   from microgen import VoronoiFoam
+
+   foam = VoronoiFoam(
+       cell_counts=(2, 2, 2), strut_radius=0.065, blend=0.05,
+       jitter=0.75, seed=42, periodic=True,
+   )
+   grid = foam.generate_volume_mesh(backend="meshers", cells=40)
+   pairs = grid.field_data["periodic_pairs_x"]
+
+Each row of ``pairs`` links matching nodes on opposite x faces. For boundary
+triangles alone, use ``foam.generate_surface_mesh(backend="meshers", cells=40)``.
+The pairs then index the surface points.
+
+.. image:: /_static/examples/foam_meshers.png
+   :alt: Boundary triangles on a periodic foam with cut struts.
+
+The :ref:`graded foam <sphx_glr_examples_Lattices_graded_foam.py>` repeats
+along y and z. For its default strut diameter, use ``cells=(128, 64, 64)``
+to resolve the struts across the shorter sides.
+
+.. image:: /_static/examples/graded_meshers.png
+   :alt: Mesh of a graded foam with smaller pores at the left end.

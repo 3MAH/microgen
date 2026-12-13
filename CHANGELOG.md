@@ -14,7 +14,19 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
-- Exchange bounded phases as OpenVDB or NanoVDB level sets with `microgen.field_io.read_vdb` and `microgen.field_io.write_vdb`.
+- Generate foam tetrahedra or boundary triangles with the native Meshers
+  strut field, preserving the periodic pairs on each axis ([#176]).
+
+- Generate FIRE sphere packings and periodic Voronoi or Laguerre foams.
+  Use `Tessellation.partition_mesh` to cut a nonperiodic Meshers Tet4 solid
+  into grains with shared interfaces ([#175]).
+
+- Read and write OpenVDB and NanoVDB level sets with
+  `microgen.field_io.read_vdb` and `microgen.field_io.write_vdb` ([#174]).
+
+- VTU exports retain the Meshers worker count, evaluator and number of
+  surface corrections when reported by the backend ([#177]).
+
 - `generate_volume_mesh(backend=...)` on `Shape`, `Tpms` and `Spinodoid`:
   `"vtk"` (default), `"mmg"` (VTK grid remeshed by
   `remesh_keeping_boundaries_for_fem`) or `"meshers"`, which meshes Tet4/Tet10
@@ -84,15 +96,18 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - The `[all]` extra installs every optional feature (`cad`, `meshers`, `ray`)
   and no longer the development and documentation tools: contributors install
   `.[all,dev,docs]` ([#150]).
-- The `[meshers]` extra requires Meshers 0.3 (`meshers>=0.3.0,<0.4`), which also
-  ships Linux aarch64 wheels: `[all]` now installs Meshers on every platform
-  ([#151]).
+- The `[meshers]` extra now installs Meshers 0.4. The backend uses native
+  full-turn seam closure and supports automatic worker selection with
+  `threads=None` ([#151], [#177]).
 - **Breaking:** `OffsetGrading.as_field(reference_grid)` takes the grid on which
   the grading is sampled and normalized, and the `offset` setter interpolates
   the samples of an array or a grading instead of calling `as_field()`. An
   offset array must hold one finite value per grid point ([#151]).
 
 ### Removed
+
+- Removed the Neper wrapper and tessellation file reader. Both Voronoi
+  examples now generate their sites in memory ([#175]).
 
 - `rotate_pv_euler` ([#139]).
 - The Jupyter notebooks of `examples/jupyter_notebooks/` (v1 code) and the
@@ -216,3 +231,7 @@ Releases before 2.0 are listed on the
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
+[#174]: https://github.com/3MAH/microgen/pull/174
+[#177]: https://github.com/3MAH/microgen/pull/177
+[#175]: https://github.com/3MAH/microgen/pull/175
+[#176]: https://github.com/3MAH/microgen/pull/176

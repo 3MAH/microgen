@@ -4,7 +4,7 @@ import importlib.metadata
 
 from .box_mesh import BoxMesh, NonBoxMeshError
 from .cad import CadShape, shape_to_cad
-from .external import Mmg, Neper
+from .external import Mmg
 from .mesh import is_periodic, mesh, mesh_periodic
 from .operations import (
     cut_phase_by_shape_list,
@@ -19,6 +19,7 @@ from .operations import (
     rotate,
     rotate_euler,
 )
+from .packing import SpherePacking, pack_spheres
 from .periodic import periodic_split_and_translate
 from .phase import Phase, Piece
 from .report import Report
@@ -54,6 +55,7 @@ from .shape import (
     TruncatedCube,
     TruncatedCuboctahedron,
     TruncatedOctahedron,
+    VoronoiFoam,
     batch_smooth_union,
     from_field,
     implicit_ops,
@@ -61,6 +63,7 @@ from .shape import (
     surface_functions,
 )
 from .single_mesh import SingleMesh, check_if_only_linear_tetrahedral
+from .tessellation import Tessellation
 
 __version__ = importlib.metadata.version(__package__ or __name__)
 
@@ -83,7 +86,6 @@ __all__ = [
     "GradedInfill",
     "Infill",
     "Mmg",
-    "Neper",
     "NonBoxMeshError",
     "NormedDistance",
     "Octahedron",
@@ -98,13 +100,16 @@ __all__ = [
     "Shape",
     "SingleMesh",
     "Sphere",
+    "SpherePacking",
     "SphericalTpms",
     "Spinodoid",
     "Sweep",
+    "Tessellation",
     "Tpms",
     "TruncatedCube",
     "TruncatedCuboctahedron",
     "TruncatedOctahedron",
+    "VoronoiFoam",
     "batch_smooth_union",
     "check_if_only_linear_tetrahedral",
     "cut_phase_by_shape_list",
@@ -118,6 +123,7 @@ __all__ = [
     "mesh",
     "mesh_periodic",
     "new_geometry",
+    "pack_spheres",
     "periodic_split_and_translate",
     "raster_phase",
     "repeat_polydata",

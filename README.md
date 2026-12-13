@@ -8,11 +8,11 @@
 - **Spinodoids**: random, anisotropic bicontinuous microstructures from Gaussian random fields.
 - **Lattices**: octet-truss, honeycomb, preset and custom (e.g. auxetic) strut lattices.
 - **Virtual composites**: periodic RVEs of spheres, short fibres, ellipsoids and other inclusions.
-- **3D Voronoi tessellation**: granular materials and polycrystalline metals, also combined with TPMS.
+- **Sphere packing and tessellation**: relax spheres with FIRE, then build Voronoi or radius-weighted Laguerre cells and open-cell foams. Choose periodic boundaries or hard walls for each axis.
 - **Implicit workflow**: shapes as implicit fields (F-rep), with boolean operations and blending.
 - **Meshing**: regular and **periodic** meshing using Gmsh, level-set **remeshing** using Mmg.
 
-Generation of 3D objects is achievable through functions that utilize Open CASCADE (via [cadquery-ocp-novtk](https://github.com/CadQuery/ocp-build-system), the direct OCCT Python binding) or VTK (using PyVista). Neper offers tools for 3D tessellation, while Gmsh handles the generation of both regular and periodic meshes, with Mmg handling remeshing tasks.
+Microgen builds geometry with Open CASCADE (via [cadquery-ocp-novtk](https://github.com/CadQuery/ocp-build-system)) or VTK (via PyVista). NumPy and SciPy handle packing and tessellation. Gmsh generates regular and periodic meshes, and Mmg remeshes them.
 
 The CAD path (`.generate_cad()` on shapes, `Phase`, `fuse_shapes`, periodic split, lattice CAD) is **optional** — install with `pip install 'microgen[cad]'`. The default `pip install microgen` gives you mesh + implicit-field (F-rep) workflows only, which is sufficient for many applications and has a much lighter dependency footprint (no OCCT, no VTK version pin).
 
