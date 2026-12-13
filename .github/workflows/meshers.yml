@@ -51,6 +51,8 @@ jobs:
           annular = [c for c in cases if c.attrib['name'].startswith('test_annular_sweep_sheet_adapts_with_named_physical_constraints[')]
           assert len(annular) == 3 and all(len(c) == 0 for c in annular)
           PY
+      - name: Test foam meshing with the installed wheel
+        run: uv run --no-sync pytest tests/test_foam_meshers.py -q -rs
       - name: Run native examples
         shell: bash
         run: |

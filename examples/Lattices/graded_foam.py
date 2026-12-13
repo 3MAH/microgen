@@ -120,6 +120,31 @@ if pv.BUILDING_GALLERY:
 
 
 # %%
+# Meshing the graded block
+# ------------------------
+#
+# With a Meshers wheel that provides ``StrutField``, use the same foam for
+# a tetrahedral mesh. The two x ends stay bounded. The nodes and faces
+# match across y and z.
+#
+# .. code-block:: python
+#
+#     spheres, foam = graded_foam()
+#     grid = foam.generate_volume_mesh(
+#         backend="meshers", cells=(128, 64, 64), threads=8
+#     )
+#     pairs_y = grid.field_data["periodic_pairs_y"]
+#     pairs_z = grid.field_data["periodic_pairs_z"]
+#
+# At this diameter, 48 intervals along y and z failed the default
+# geometry check. Increasing both to 64 kept the same tolerance.
+# Changing the packing or the thickness can change the resolution needed.
+# The check samples the mesh. It can miss small features on the original
+# surface, so compare against a finer reference before using the result.
+#
+# .. image:: /_static/examples/graded_meshers.png
+#    :alt: Surface triangles on the graded block, with smaller pores at left.
+#
 # Run the script with ``--help`` for the export controls. For example, try
 # ``--psd lognormal --spread 0.22 --periodic yz --thickness 0.045``.
 # Use ``--grade none`` to compare against an ungraded packing.
