@@ -15,7 +15,9 @@ from ..tessellation import Tessellation
 from .shape import Shape
 
 if TYPE_CHECKING:
-    from microgen.shape import KwargsGenerateType, Vector3DType
+    from typing import Any
+
+    from microgen.shape import Vector3DType
 
     from ._types import BoundsType
 
@@ -69,6 +71,33 @@ def _pair_caps(mesh: pv.PolyData, dim: Array, wrap: Array) -> None:
         on_high = np.all(points[:, axis][faces] == half, axis=1)
         faces[on_high] = mapped[faces[on_low, ::-1]]
     mesh.faces = pv.CellArray.from_regular_cells(faces)
+
+
+def _meshers_surface(grid: pv.UnstructuredGrid) -> pv.PolyData:
+    """Keep the original facet order and renumber seam pairs with the points."""
+    if not grid.n_cells:
+        return pv.PolyData()
+    faces = grid.field_data["meshers_boundary_faces"]
+    nodes, inverse = np.unique(faces.ravel(), return_inverse=True)
+    surface = pv.PolyData.from_regular_faces(grid.points[nodes], inverse.reshape(-1, 3))
+    surface.cell_data["meshers_boundary_tags"] = grid.field_data[
+        "meshers_boundary_tags"
+    ]
+    for key in ("meshers_threads", "meshers_evaluator", "meshers_defeaturing_moves"):
+        if key in grid.field_data:
+            surface.field_data[key] = grid.field_data[key]
+    for axis in "xyz":
+        name = f"periodic_pairs_{axis}"
+        if name in grid.field_data:
+            pairs = grid.field_data[name]
+            mapped = np.searchsorted(nodes, pairs)
+            if np.any(mapped >= len(nodes)) or not np.array_equal(nodes[mapped], pairs):
+                raise ValueError("Periodic pair references an interior node")
+            surface.field_data[name] = mapped
+            for prefix in ("periodic_shift_", "periodic_transform_"):
+                key = prefix + axis
+                surface.field_data[key] = grid.field_data[key]
+    return surface
 
 
 class VoronoiFoam(Shape):
@@ -199,18 +228,73 @@ class VoronoiFoam(Shape):
         local -= np.floor(local / self.dim + 0.5) * self.dim * self.periodic
         return self._sample(tuple(local.T), grid=False).reshape(coords[0].shape)
 
+    def generate_volume_mesh(
+        self,
+        bounds: BoundsType | None = None,
+        resolution: int = 50,
+        *,
+        backend: str = "vtk",
+        **options: Any,
+    ) -> pv.UnstructuredGrid:
+        """Mesh the struts, inheriting local periodic axes for Meshers.
+
+        For the complete box, Meshers uses the finite segments and their
+        periodic images. The box itself clips the struts at physical walls.
+        Set ``cells`` to override the default of ``resolution - 1`` intervals
+        per axis. Use ``adapt=True`` for adaptive sizing once the initial
+        grid resolves the struts. Explicit world bounds use the general
+        shape field and require explicit periodic flags.
+        """
+        if backend != "meshers" or bounds is not None:
+            return super().generate_volume_mesh(
+                bounds, resolution, backend=backend, **options
+            )
+
+        from microgen._meshers import _load_meshers, generate_volume
+
+        meshers = _load_meshers()
+        field = meshers.StrutField(self._segments, self.strut_radius, blend=self.blend)
+        return generate_volume(
+            field,
+            self._local_bounds,
+            options,
+            default_cells=resolution - 1,
+            default_periodic=self.periodic,
+            rotation=self.orientation,
+            center=self.center,
+        )
+
     def generate_surface_mesh(
         self,
         bounds: BoundsType | None = None,
         resolution: int | None = None,
-        **_: KwargsGenerateType,
+        *,
+        backend: str = "vtk",
+        **options: Any,
     ) -> pv.PolyData:
         """Mesh the foam on a grid aligned with the box.
 
         By default use at least six samples across a strut diameter.
         Set resolution to specify the number of intervals along the longest
         side. Explicit world bounds use the standard Shape sampling grid.
+
+        With ``backend="meshers"``, return the exterior triangles of a
+        linear volume mesh. Resolution and options follow
+        :meth:`generate_volume_mesh`. Boundary tags are cell data and
+        periodic node pairs index the compact surface points.
         """
+        if backend == "meshers":
+            if options.get("order", 1) != 1:
+                raise ValueError("Foam surface extraction requires order=1")
+            grid = self.generate_volume_mesh(
+                bounds,
+                50 if resolution is None else resolution,
+                backend=backend,
+                **options,
+            )
+            return _meshers_surface(grid)
+        if backend != "vtk":
+            raise ValueError(f"Unknown foam surface backend: {backend!r}")
         dim = np.asarray(self.dim)
         if resolution is None:
             resolution = max(2, int(np.ceil(3 * dim.max() / self.strut_radius)))
