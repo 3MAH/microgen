@@ -24,6 +24,9 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - VTU exports retain the Meshers worker count, evaluator and number of
   surface corrections when reported by the backend ([#177]).
 
+- Export Cartesian TPMS sheets and skeletal solids as 3MF equations, or
+  save a sampled field as a stack of 16-bit images ([#164]).
+
 - Export gyroid sheets as 3MF, exchange VTI fields and read NRRD volumes.
   Slice bounded fields into masks, contours or CLI layers ([#163]).
 
@@ -229,6 +232,7 @@ Releases before 2.0 are listed on the
 [#144]: https://github.com/3MAH/microgen/pull/144
 [#145]: https://github.com/3MAH/microgen/pull/145
 [#147]: https://github.com/3MAH/microgen/pull/147
+[#164]: https://github.com/3MAH/microgen/pull/164
 [#163]: https://github.com/3MAH/microgen/pull/163
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
