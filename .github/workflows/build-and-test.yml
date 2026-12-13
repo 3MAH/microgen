@@ -76,3 +76,13 @@ jobs:
       # worksteal: idle workers take queued tests from busy ones, so a few
       # long CAD tests do not leave the other workers waiting at the end.
       - run: uv run pytest --numprocesses=auto --dist=worksteal --durations=15
+
+  field-slicing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get install libglu1-mesa
+      - run: uv run --with pytest --with pynrrd --with 'lib3mf>=2.5,<3' --with contourpy python -m pytest -q tests/test_implicit_3mf.py tests/test_slicing.py tests/test_volume_io.py

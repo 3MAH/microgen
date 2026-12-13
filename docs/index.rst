@@ -209,6 +209,7 @@ GPL-3.0 license.
    Overview
    Install
    quick_start
+   field_slicing
    tutorials
 
 .. toctree::
