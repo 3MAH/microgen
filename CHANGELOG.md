@@ -21,6 +21,9 @@ Changes since 2.0.0b1, on the way to 2.0.0.
   Use `Tessellation.partition_mesh` to cut a nonperiodic Meshers Tet4 solid
   into grains with shared interfaces ([#175]).
 
+- Read and write OpenVDB and NanoVDB level sets with
+  `microgen.field_io.read_vdb` and `microgen.field_io.write_vdb` ([#174]).
+
 - VTU exports retain the Meshers worker count, evaluator and number of
   surface corrections when reported by the backend ([#177]).
 
@@ -228,6 +231,7 @@ Releases before 2.0 are listed on the
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
+[#174]: https://github.com/3MAH/microgen/pull/174
 [#177]: https://github.com/3MAH/microgen/pull/177
 [#175]: https://github.com/3MAH/microgen/pull/175
 [#176]: https://github.com/3MAH/microgen/pull/176

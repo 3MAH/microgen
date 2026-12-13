@@ -133,6 +133,33 @@ Export to VTK:
    sheet.save('gyroid_sheet.vtk')
 
 
+Implicit geometry files
+-----------------------
+
+Use the conda-forge ``openvdb`` Python bindings for OpenVDB files.
+For NanoVDB, install both ``openvdb`` and ``nanovdb`` in the same environment.
+Both formats work on the CPU.
+
+.. code-block:: python
+
+   from microgen import Phase
+   from microgen.field_io import read_vdb, write_vdb
+
+   phase = Phase.from_shape(gyroid, resolution=80)
+   write_vdb(phase, "gyroid.nvdb", voxel_size=0.02)
+   restored = read_vdb("gyroid.nvdb")
+
+Use the ``.vdb`` suffix to write OpenVDB. The phase resolution controls how
+finely Microgen samples the source field. The voxel size controls the spacing
+of the output grid, in the same length units. Choose both to resolve the
+thinnest wall or gap. The file stores float32 signed distances up to three
+voxels from the surface, then a constant interior or exterior value.
+
+For a file containing several grids, pass ``grid_name`` to select one.
+For density grids, also pass a threshold, for example
+``read_vdb("density.vdb", grid_name="density", iso=0.5)``. With a zero
+background, densities above 0.5 are inside.
+
 Next Steps
 ----------
 
