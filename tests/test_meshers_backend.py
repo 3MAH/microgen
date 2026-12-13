@@ -120,6 +120,24 @@ def test_tpms_part_units_placement_and_periodic_facets(native_backend, part, ord
     np.testing.assert_array_equal(original.cells, unchanged.cells)
 
 
+@pytest.mark.parametrize("threads", [1, None])
+def test_worker_selection_and_diagnostics_survive_vtu(
+    native_backend, tmp_path, threads
+):
+    shape = Tpms(gyroid, offset=1.1, resolution=12)
+    grid = shape.generate_volume_mesh(
+        backend="meshers", cells=12, threads=threads, optimize_passes=1
+    )
+    grid.save(tmp_path / "mesh.vtu")
+    saved = pv.read(tmp_path / "mesh.vtu")
+    assert_native_grid(saved)
+    assert saved.field_data["meshers_threads"][0] >= 1
+    if threads is not None:
+        assert saved.field_data["meshers_threads"][0] == threads
+    assert saved.field_data["meshers_evaluator"][0] in ("compiled", "native")
+    assert saved.field_data["meshers_defeaturing_moves"][0] >= 0
+
+
 def test_spinodoid_compiles_its_existing_field(native_backend):
     shape = Spinodoid(
         k0=4 * np.pi,
