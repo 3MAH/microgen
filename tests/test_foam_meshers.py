@@ -24,6 +24,7 @@ def test_native_field_and_periodic_override(monkeypatch):
             surface=np.empty((0, 3), dtype=int),
             boundary_tags=np.empty(0, dtype=np.uint8),
             periodic_pairs=([], [], []),
+            periodic_transforms=None,
             parameters=None,
             constraint_masks=None,
             diagnostics={},
@@ -42,6 +43,68 @@ def test_invalid_surface_options():
         foam.generate_surface_mesh(backend="meshers", order=2)
     with pytest.raises(ValueError, match="backend"):
         foam.generate_surface_mesh(backend="unknown")
+    with pytest.raises(ValueError, match="backend"):
+        foam.generate_surface_mesh(direct=True)
+
+
+def test_direct_tapered_surface_keeps_world_seams(monkeypatch, tmp_path):
+    """Direct surfaces never run the volume mesher, even for rotated boxes."""
+    meshers = pytest.importorskip("meshers")
+
+    def reject_volume(*args, **kwargs):
+        pytest.fail("The direct path requested tetrahedra")
+
+    monkeypatch.setattr(meshers, "generate", reject_volume)
+    foam = VoronoiFoam(
+        cell_counts=(2, 2, 2),
+        jitter=0,
+        periodic=(False, True, True),
+        strut_radius=lambda x, y, z: 0.095 + 0.06 * x,
+        blend=0.055,
+        center=(2, 3, 4),
+        orientation=(50, 20, 10),
+    )
+    opts = {"backend": "meshers", "direct": True, "cells": 28}
+    surface = foam.generate_surface_mesh(**opts)
+    surface.save(tmp_path / "direct.vtp")
+    surface = pv.read(tmp_path / "direct.vtp")
+    assert surface.n_open_edges == 0
+    assert surface.field_data["meshers_maximum_sampled_surface_error"][0] <= 0.01
+    assert "periodic_pairs_x" not in surface.field_data
+    for i, axis in enumerate("yz", 1):
+        low, high = surface.field_data[f"periodic_pairs_{axis}"].T
+        shift = foam.orientation.apply(np.eye(3)[i])
+        assert len(low) > 0
+        np.testing.assert_allclose(
+            surface.points[low] + shift, surface.points[high], atol=1e-12
+        )
+    tags = surface.cell_data["meshers_boundary_tags"]
+    wall = np.unique(surface.regular_faces[tags == 0])
+    checked = foam.generate_surface_mesh(
+        **opts, reference_points=surface.points[wall[::100]]
+    )
+    assert checked.field_data["meshers_maximum_reference_error"][0] < 1e-10
+    with pytest.raises(meshers.MeshingError, match="Reference wall"):
+        foam.generate_surface_mesh(**opts, reference_points=np.array([[9.0, 9.0, 9.0]]))
+
+
+def test_tapered_field_matches_periodic_images():
+    pytest.importorskip("meshers")
+    foam = VoronoiFoam(
+        cell_counts=(2, 2, 2),
+        periodic=True,
+        jitter=0.7,
+        strut_radius=lambda x, y, z: 0.06 + 0.03 * np.cos(2 * np.pi * x),
+        blend=0.04,
+    )
+    points = np.random.default_rng(42).uniform(-0.5, 0.5, (1000, 3))
+    expected = foam.evaluate(*points.T)
+    np.testing.assert_allclose(foam._strut_field().values(points), expected, atol=1e-13)
+    np.testing.assert_allclose(foam.evaluate(*(points + 1).T), expected, atol=1e-13)
+    clone = foam.tessellation.open_cell_foam(
+        strut_radius=foam.strut_radius, blend=foam.blend
+    )
+    np.testing.assert_allclose(clone.evaluate(*points.T), expected)
 
 
 @pytest.mark.parametrize("blend", [0.0, 0.075])

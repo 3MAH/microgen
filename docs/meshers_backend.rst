@@ -104,6 +104,36 @@ to resolve the struts across the shorter sides.
 .. image:: /_static/examples/graded_meshers.png
    :alt: Mesh of a graded foam with smaller pores at the left end.
 
+Tapered struts and direct surfaces
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Vary the radius independently of the pore layout. Microgen samples a
+callable at each endpoint in local box coordinates, wraps periodic images
+and interpolates the radius along the strut. You can also supply two radii
+per edge in the order of ``tessellation.edges``.
+
+.. code-block:: python
+
+   from microgen import VoronoiFoam
+
+   foam = VoronoiFoam(
+       dim=(2, 1, 1), cell_counts=(5, 3, 3), jitter=0.6, seed=8,
+       periodic=(False, True, True), blend=0.035,
+       strut_radius=lambda x, y, z: 0.052 + 0.025 * x,
+   )
+   surface = foam.generate_surface_mesh(
+       backend="meshers", direct=True, linear=True, cells=(192, 96, 96)
+   )
+
+.. image:: /_static/examples/graded_direct.png
+   :alt: Struts thicken from left to right with the pore layout held fixed.
+
+``direct=True`` skips tetrahedralization. Leave it off when the triangles
+must match a volume mesh. For this foam, ``linear=True`` avoids an inverted
+triangle at an analytic edge intersection. The finer grid resolves the
+surface at the default tolerance. For a reverse distance check, pass wall
+samples in world coordinates as ``reference_points``.
+
 Periodic grains
 ~~~~~~~~~~~~~~~
 

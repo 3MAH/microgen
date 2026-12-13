@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     import pyvista as pv
 
     from .shape.voronoi_foam import VoronoiFoam
+    from .shape._types import Field
 
 
 def _interior(planes: np.ndarray) -> np.ndarray:
@@ -319,7 +320,7 @@ class Tessellation:
         return result
 
     def open_cell_foam(
-        self, strut_radius: float, *, blend: float | None = None
+        self, strut_radius: npt.ArrayLike | Field, *, blend: float | None = None
     ) -> VoronoiFoam:
         """Thicken the unique edges, including overhanging periodic images."""
         from .shape.voronoi_foam import VoronoiFoam

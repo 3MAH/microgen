@@ -1,4 +1,4 @@
-"""Optional Meshers volume meshing and conversion to Microgen's VTK output."""
+"""Optional Meshers meshing and conversion to Microgen's VTK output."""
 
 from __future__ import annotations
 
@@ -25,6 +25,83 @@ def _load_meshers():
             "backend='meshers' requires the optional Meshers package. "
             "Install a tested Meshers wheel or microgen[meshers]."
         ) from error
+
+
+def _geometry_options(bounds, options, length_scale=None):
+    lengths = np.asarray(bounds, dtype=np.float64)
+    lengths = lengths[1::2] - lengths[::2]
+    mode = options.pop("geometry_tolerance_mode", "relative")
+    if mode == "relative":
+        scale = float(lengths.min()) if length_scale is None else length_scale
+        options["geometry_tolerance"] = options.get("geometry_tolerance", 0.01) * scale
+    elif mode != "absolute":
+        raise ValueError(
+            f"geometry_tolerance_mode must be 'relative' or 'absolute', not {mode!r}"
+        )
+    if "band" in options:
+        raise ValueError(
+            "The shape determines its solid region; band is not a meshing option"
+        )
+    return lengths
+
+
+def _store_pairs(grid, periodic_pairs, shifts, rotation, center, transforms=None):
+    for axis, pairs, shift in zip("xyz", periodic_pairs, shifts, strict=True):
+        if len(pairs):
+            grid.field_data[f"periodic_pairs_{axis}"] = pairs.copy()
+            if transforms is None:
+                transform = np.eye(4)
+                transform[:3, 3] = shift
+            else:
+                placement = np.eye(4)
+                if rotation is not None:
+                    placement[:3, :3] = rotation.as_matrix()
+                placement[:3, 3] = center
+                transform = (
+                    placement @ transforms["xyz".index(axis)] @ np.linalg.inv(placement)
+                )
+            grid.field_data[f"periodic_transform_{axis}"] = transform
+            if np.allclose(transform[:3, :3], np.eye(3), atol=1e-12):
+                grid.field_data[f"periodic_shift_{axis}"] = transform[:3, 3][
+                    None, :
+                ].copy()
+
+
+def generate_surface(
+    field,
+    bounds: BoundsType,
+    options: dict,
+    *,
+    rotation: Rotation | None = None,
+    center=(0.0, 0.0, 0.0),
+) -> pv.PolyData:
+    """Extract Meshers triangles directly and restore their world coordinates."""
+    options = dict(options)
+    lengths = _geometry_options(bounds, options)
+    reference = options.get("reference_points")
+    if reference is not None:
+        local = np.asarray(reference, dtype=float) - center
+        options["reference_points"] = (
+            rotation.inv().apply(local) if rotation is not None else local
+        )
+    native = _load_meshers().generate_surface(field, bounds=bounds, **options)
+    if not len(native.triangles):
+        return pv.PolyData()
+    points, shifts = native.points, np.diag(lengths)
+    if rotation is not None:
+        points, shifts = rotation.apply(points), rotation.apply(shifts)
+    surface = pv.PolyData.from_regular_faces(points + center, native.triangles)
+    surface.cell_data["meshers_boundary_tags"] = native.boundary_tags
+    for name in (
+        "maximum_sampled_surface_error",
+        "maximum_reference_error",
+        "minimum_triangle_shape",
+    ):
+        value = native.diagnostics.get(name)
+        if value is not None:
+            surface.field_data[f"meshers_{name}"] = np.array([value])
+    _store_pairs(surface, native.periodic_pairs, shifts, rotation, center)
+    return surface
 
 
 def generate_volume(
@@ -72,20 +149,7 @@ def generate_volume(
     if bounds is None:
         raise ValueError("Bounds are required for Meshers volume meshing")
     options = dict(options)
-    lengths = np.asarray(bounds, dtype=np.float64)
-    lengths = lengths[1::2] - lengths[::2]
-    mode = options.pop("geometry_tolerance_mode", "relative")
-    if mode == "relative":
-        scale = float(lengths.min()) if length_scale is None else length_scale
-        options["geometry_tolerance"] = options.get("geometry_tolerance", 0.01) * scale
-    elif mode != "absolute":
-        raise ValueError(
-            f"geometry_tolerance_mode must be 'relative' or 'absolute', not {mode!r}"
-        )
-    if "band" in options:
-        raise ValueError(
-            "The shape determines its solid region; band is not a meshing option"
-        )
+    lengths = _geometry_options(bounds, options, length_scale)
     meshers = _load_meshers()
 
     if (
@@ -171,25 +235,12 @@ def generate_volume(
     if len(native.surface):
         grid.field_data["meshers_boundary_faces"] = native.surface.copy()
         grid.field_data["meshers_boundary_tags"] = native.boundary_tags.copy()
-    for axis, pairs, shift in zip("xyz", native.periodic_pairs, shifts, strict=True):
-        if len(pairs):
-            grid.field_data[f"periodic_pairs_{axis}"] = pairs.copy()
-            if native.periodic_transforms is None:
-                transform = np.eye(4)
-                transform[:3, 3] = shift
-            else:
-                placement = np.eye(4)
-                if rotation is not None:
-                    placement[:3, :3] = rotation.as_matrix()
-                placement[:3, 3] = center
-                transform = (
-                    placement
-                    @ native.periodic_transforms["xyz".index(axis)]
-                    @ np.linalg.inv(placement)
-                )
-            grid.field_data[f"periodic_transform_{axis}"] = transform
-            if np.allclose(transform[:3, :3], np.eye(3), atol=1e-12):
-                grid.field_data[f"periodic_shift_{axis}"] = transform[:3, 3][
-                    None, :
-                ].copy()
+    _store_pairs(
+        grid,
+        native.periodic_pairs,
+        shifts,
+        rotation,
+        center,
+        native.periodic_transforms,
+    )
     return grid
