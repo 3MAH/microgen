@@ -3,9 +3,20 @@
 Volume meshes with Meshers
 ==========================
 
-Install the optional backend with ``pip install 'microgen[meshers]'``.
+Install the optional Meshers 0.4 backend with ``pip install 'microgen[meshers]'``.
 These examples export tetrahedral volume meshes as VTU files, retaining
 periodic node pairs and boundary facets.
+
+Microgen requests one worker by default. Pass ``threads=None`` to let
+Meshers choose the worker count for native and compiled fields. NumPy
+callbacks and retained intersections still run serially. Mapped and clipped
+domains require one worker.
+
+The VTU file keeps the diagnostics reported by the backend in
+``grid.field_data``. Look for ``meshers_threads``, ``meshers_evaluator``
+and ``meshers_defeaturing_moves``. The last counts surface moves during
+quality correction. Meshers checks distances at samples. Compare small
+features with a finer reference when geometry accuracy matters.
 
 For a ``Tpms`` with a constant offset, the mesh is periodic on the three axes
 by default, and ``geometry_tolerance`` is relative to the smallest
