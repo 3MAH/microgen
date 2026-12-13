@@ -14,6 +14,19 @@ if TYPE_CHECKING:
     from microgen.shape._types import BoundsType, Field
 
 
+def _load_meshers():
+    """Load the optional backend only when requested."""
+    try:
+        return importlib.import_module("meshers")
+    except ModuleNotFoundError as error:
+        if error.name != "meshers":
+            raise
+        raise ImportError(
+            "backend='meshers' requires the optional Meshers package. "
+            "Install a tested Meshers wheel or microgen[meshers]."
+        ) from error
+
+
 def generate_volume(
     field: Field,
     bounds: BoundsType | None,
@@ -73,15 +86,7 @@ def generate_volume(
         raise ValueError(
             "The shape determines its solid region; band is not a meshing option"
         )
-    try:
-        meshers = importlib.import_module("meshers")
-    except ModuleNotFoundError as error:
-        if error.name != "meshers":
-            raise
-        raise ImportError(
-            "backend='meshers' requires the optional Meshers package. "
-            "Install a tested Meshers wheel or microgen[meshers]."
-        ) from error
+    meshers = _load_meshers()
 
     if (
         constraints is not None
@@ -125,9 +130,8 @@ def generate_volume(
             )
         options.setdefault("geometry_tolerance", 0.01)
         options.setdefault("max_tetrahedra", 250_000)
-        if weld_axis is not None and getattr(meshers, "CLOSED_MAPPED_SEAMS", False):
+        if weld_axis is not None:
             options["closed_axes"] = tuple(axis == weld_axis for axis in range(3))
-            weld_axis = None
         if adaptive and adaptive_field is not None:
             options.pop("interior_refine_nodes", None)
             options.update(
@@ -146,47 +150,30 @@ def generate_volume(
     if rotation is not None:
         points, shifts = rotation.apply(points), rotation.apply(shifts)
     points = points + np.asarray(center)
-    indices = np.arange(len(points))
-    faces = native.surface.copy()
-    tags = native.boundary_tags.copy()
-    if weld_axis is not None:
-        pairs = native.periodic_pairs[weld_axis]
-        if len(pairs):
-            if not np.allclose(
-                points[pairs[:, 0]], points[pairs[:, 1]], rtol=0, atol=1e-10
-            ):
-                raise ValueError("Full-turn seam nodes do not coincide")
-            indices[pairs[:, 1]] = pairs[:, 0]
-        retained, indices = np.unique(indices, return_inverse=True)
-        keep = (tags != 2 * weld_axis + 1) & (tags != 2 * weld_axis + 2)
-        faces, tags = faces[keep], tags[keep]
-    else:
-        retained = np.arange(len(points))
-    grid = pv.UnstructuredGrid(
-        {cell_type: indices[native.tetrahedra]}, points[retained]
-    )
+    grid = pv.UnstructuredGrid({cell_type: native.tetrahedra}, points)
+    for key in ("threads", "evaluator", "defeaturing_moves"):
+        if key in native.diagnostics:
+            grid.field_data[f"meshers_{key}"] = np.asarray([native.diagnostics[key]])
 
     if native.parameters is not None:
-        grid.point_data["meshers_parameters"] = native.parameters[retained].copy()
+        grid.point_data["meshers_parameters"] = native.parameters.copy()
     if native.constraint_masks is not None:
-        grid.point_data["meshers_constraint_masks"] = native.constraint_masks[
-            retained
-        ].copy()
+        grid.point_data["meshers_constraint_masks"] = native.constraint_masks.copy()
         grid.field_data["meshers_constraint_names"] = np.asarray(
             native.constraint_names
         )
-        edges = indices[native.feature_edges]
+        edges = native.feature_edges
         if len(edges):
             grid.field_data["meshers_feature_edges"] = np.unique(
                 np.sort(edges, axis=1), axis=0
             )
 
-    if len(faces):
-        grid.field_data["meshers_boundary_faces"] = indices[faces]
-        grid.field_data["meshers_boundary_tags"] = tags
+    if len(native.surface):
+        grid.field_data["meshers_boundary_faces"] = native.surface.copy()
+        grid.field_data["meshers_boundary_tags"] = native.boundary_tags.copy()
     for axis, pairs, shift in zip("xyz", native.periodic_pairs, shifts, strict=True):
-        if len(pairs) and (weld_axis is None or "xyz".index(axis) != weld_axis):
-            grid.field_data[f"periodic_pairs_{axis}"] = indices[pairs]
+        if len(pairs):
+            grid.field_data[f"periodic_pairs_{axis}"] = pairs.copy()
             if native.periodic_transforms is None:
                 transform = np.eye(4)
                 transform[:3, 3] = shift
