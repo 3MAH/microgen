@@ -463,7 +463,7 @@ class Shape:
     #: parameters.  ``None`` on a generic shape; subclasses with native
     #: parameters set it, which makes :meth:`translate` and the other
     #: transforms update those parameters instead of composing the field.
-    _rebuild_field: Callable[[Shape], None] | None = None
+    _rebuild_field: Callable[[], None] | None = None
 
     def copy(self: Shape) -> Shape:
         """Return a shallow copy that keeps the subclass and its parameters.

@@ -14,6 +14,10 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Generate FIRE sphere packings and periodic Voronoi or Laguerre foams.
+  Use `Tessellation.partition_mesh` to cut a nonperiodic Meshers Tet4 solid
+  into grains with shared interfaces ([#175]).
+
 - VTU exports retain the Meshers worker count, evaluator and number of
   surface corrections when reported by the backend ([#177]).
 
@@ -95,6 +99,9 @@ Changes since 2.0.0b1, on the way to 2.0.0.
   offset array must hold one finite value per grid point ([#151]).
 
 ### Removed
+
+- Removed the Neper wrapper and tessellation file reader. Both Voronoi
+  examples now generate their sites in memory ([#175]).
 
 - `rotate_pv_euler` ([#139]).
 - The Jupyter notebooks of `examples/jupyter_notebooks/` (v1 code) and the
@@ -219,3 +226,4 @@ Releases before 2.0 are listed on the
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
 [#177]: https://github.com/3MAH/microgen/pull/177
+[#175]: https://github.com/3MAH/microgen/pull/175

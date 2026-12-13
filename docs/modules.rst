@@ -25,6 +25,25 @@ Rve
    :undoc-members:
    :show-inheritance:
 
+Sphere packing
+-----------------------------------
+
+The :ref:`graded foam example <sphx_glr_examples_Lattices_graded_foam.py>`
+shows how particle sizes control pore sizes. Each sphere supplies a center
+and a squared radius for the Laguerre tessellation.
+
+.. image:: _static/examples/foam_stages.png
+   :alt: FIRE sphere packing, Laguerre cells and the foam made from their edges.
+
+.. automodule:: microgen.packing
+   :members:
+
+Tessellation
+-----------------------------------
+
+.. automodule:: microgen.tessellation
+   :members:
+
 Periodic
 -----------------------------------
 
