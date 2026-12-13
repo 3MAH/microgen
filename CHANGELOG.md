@@ -14,6 +14,9 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Generate foam tetrahedra or boundary triangles with the native Meshers
+  strut field, preserving the periodic pairs on each axis ([#176]).
+
 - Generate FIRE sphere packings and periodic Voronoi or Laguerre foams.
   Use `Tessellation.partition_mesh` to cut a nonperiodic Meshers Tet4 solid
   into grains with shared interfaces ([#175]).
@@ -227,3 +230,4 @@ Releases before 2.0 are listed on the
 [#151]: https://github.com/3MAH/microgen/pull/151
 [#177]: https://github.com/3MAH/microgen/pull/177
 [#175]: https://github.com/3MAH/microgen/pull/175
+[#176]: https://github.com/3MAH/microgen/pull/176

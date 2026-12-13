@@ -165,5 +165,6 @@ if __name__ == "__main__" and not pv.BUILDING_GALLERY:
 # For a graded block, the foam inherits the periodic axes of its tessellation.
 # Choose enough cells to resolve the smallest struts. Even with ``adapt=True``,
 # a coarse starting grid can miss features or fail the geometry check.
-# Wheels with ``meshers.StrutField`` evaluate the segments directly. Earlier
-# wheels call the NumPy field, which can take much longer.
+# Meshers 0.4 evaluates the struts and their gradients directly in Rust.
+# Check ``grid.field_data["meshers_defeaturing_moves"]`` to see how many
+# surface moves were needed during quality correction.

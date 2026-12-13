@@ -123,7 +123,7 @@ if pv.BUILDING_GALLERY:
 # Meshing the graded block
 # ------------------------
 #
-# With a Meshers wheel that provides ``StrutField``, use the same foam for
+# With ``microgen[meshers]`` installed, use the same foam for
 # a tetrahedral mesh. The two x ends stay bounded. The nodes and faces
 # match across y and z.
 #

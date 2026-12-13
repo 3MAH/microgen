@@ -9,16 +9,14 @@ import pytest
 from microgen import Rve, Tessellation, VoronoiFoam
 
 
-def test_legacy_wheel_and_periodic_override(monkeypatch):
-    """Older backends receive a callable and the requested periodic axes."""
-    from microgen import _meshers
-
+def test_native_field_and_periodic_override(monkeypatch):
+    """Use native struts and honor an explicit override of the periodic axes."""
+    meshers = pytest.importorskip("meshers")
     foam = VoronoiFoam(cell_counts=(1, 1, 1), periodic=(False, True, True))
     seen = []
 
     def generate(field, **options):
-        assert callable(field)
-        assert not options["compile_expression"]
+        assert isinstance(field, meshers.StrutField)
         seen.append(options["periodic"])
         return SimpleNamespace(
             points=np.empty((0, 3)),
@@ -28,11 +26,10 @@ def test_legacy_wheel_and_periodic_override(monkeypatch):
             periodic_pairs=([], [], []),
             parameters=None,
             constraint_masks=None,
+            diagnostics={},
         )
 
-    monkeypatch.setattr(
-        _meshers, "_load_meshers", lambda: SimpleNamespace(generate=generate)
-    )
+    monkeypatch.setattr(meshers, "generate", generate)
     assert not foam.generate_surface_mesh(backend="meshers").n_cells
     foam.generate_volume_mesh(backend="meshers", periodic=(False, False, False))
     assert seen == [foam.periodic, (False, False, False)]
@@ -53,8 +50,6 @@ def test_native_laguerre_field(monkeypatch, blend):
     from microgen import _meshers
 
     meshers = pytest.importorskip("meshers")
-    if not hasattr(meshers, "StrutField"):
-        pytest.skip("This Meshers wheel predates native strut fields")
     box = Rve(dim=(2, 1, 1), pbc=(False, True, True))
     cells = Tessellation.from_spheres(
         [[-0.5, 0.3, 0.1], [0, -0.3, 0.3], [0.5, 0, -0.4]], [0.1, 0.2, 0.3], box
@@ -76,8 +71,7 @@ def test_native_laguerre_field(monkeypatch, blend):
 
 def test_native_foam_surface_and_volume(tmp_path):
     """Check compact surface IDs and matched facets after rotation and export."""
-    if not hasattr(pytest.importorskip("meshers"), "StrutField"):
-        pytest.skip("This Meshers wheel predates native strut fields")
+    pytest.importorskip("meshers")
     foam = VoronoiFoam(
         cell_counts=(2, 2, 2),
         jitter=0,
@@ -94,6 +88,9 @@ def test_native_foam_surface_and_volume(tmp_path):
     surface = foam.generate_surface_mesh(backend="meshers", resolution=17)
     surface.save(tmp_path / "foam.vtp")
     surface = pv.read(tmp_path / "foam.vtp")
+    assert surface.field_data["meshers_evaluator"][0] == "native"
+    for key in ("meshers_threads", "meshers_defeaturing_moves"):
+        np.testing.assert_array_equal(surface.field_data[key], grid.field_data[key])
     assert surface.n_open_edges == 0
     assert surface.volume == pytest.approx(volumes.sum())
     tags = surface.cell_data["meshers_boundary_tags"]

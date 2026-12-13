@@ -83,6 +83,9 @@ def _meshers_surface(grid: pv.UnstructuredGrid) -> pv.PolyData:
     surface.cell_data["meshers_boundary_tags"] = grid.field_data[
         "meshers_boundary_tags"
     ]
+    for key in ("meshers_threads", "meshers_evaluator", "meshers_defeaturing_moves"):
+        if key in grid.field_data:
+            surface.field_data[key] = grid.field_data[key]
     for axis in "xyz":
         name = f"periodic_pairs_{axis}"
         if name in grid.field_data:
@@ -250,14 +253,7 @@ class VoronoiFoam(Shape):
         from microgen._meshers import _load_meshers, generate_volume
 
         meshers = _load_meshers()
-        if hasattr(meshers, "StrutField"):
-            field = meshers.StrutField(
-                self._segments, self.strut_radius, blend=self.blend
-            )
-        else:
-            # Earlier 0.3 wheels accept the same geometry via NumPy callbacks.
-            field = self._local_field
-            options.setdefault("compile_expression", False)
+        field = meshers.StrutField(self._segments, self.strut_radius, blend=self.blend)
         return generate_volume(
             field,
             self._local_bounds,
