@@ -15,6 +15,7 @@ from .shape.polyhedron import Polyhedron
 
 if TYPE_CHECKING:
     import numpy.typing as npt
+    import pyvista as pv
 
     from .shape.voronoi_foam import VoronoiFoam
 
@@ -107,6 +108,7 @@ class Tessellation:
 
         self.rve = rve
         self.centers = local + rve.min_point
+        self.weights = weights
         self.neighbors: list[set[int]] = []
         self._regions = []
         self.faces: list[np.ndarray] = []
@@ -202,6 +204,72 @@ class Tessellation:
         direction[reverse] *= -1
         keys = np.column_stack((scaled.mean(axis=1), direction))
         return segments[_unique(keys)]
+
+    def partition_mesh(
+        self,
+        grid: pv.UnstructuredGrid,
+        *,
+        max_surface_displacement: float | None = None,
+    ) -> pv.UnstructuredGrid:
+        """Cut a nonperiodic Meshers Tet4 solid into conforming grains.
+
+        The input must lie in this RVE in world coordinates. The output
+        stores zero-based site indices in cell data ``grain_id``. Field data
+        ``meshers_interfaces`` gives shared triangles oriented from the lower
+        to the higher site index in ``meshers_interface_regions``. Empty
+        grains keep their site index. Input solution fields are not transferred.
+
+        By default the subdivision preserves the input polyhedron. Set
+        ``max_surface_displacement=0`` to improve interior elements or give
+        a positive travel budget in length units to allow boundary motion.
+        This can change both total and individual grain volumes.
+        """
+        import pyvista as pv
+
+        from ._meshers import _load_meshers
+
+        if any(self.rve.pbc) or any(
+            f"periodic_pairs_{axis}" in grid.field_data for axis in "xyz"
+        ):
+            raise ValueError("Grain partitioning requires a nonperiodic RVE and mesh")
+        if not grid.n_cells or not np.all(grid.celltypes == pv.CellType.TETRA):
+            raise ValueError("Grain partitioning requires a nonempty Tet4 mesh")
+        if {"meshers_parameters", "meshers_constraint_masks"} & set(grid.point_data):
+            raise ValueError("Mapped and constrained meshes are unsupported")
+        if not {"meshers_boundary_faces", "meshers_boundary_tags"} <= set(
+            grid.field_data
+        ):
+            raise ValueError("The mesh must include Meshers boundary faces and tags")
+        points = np.asarray(grid.points, dtype=np.float64)
+        lower, upper = self.rve.min_point, self.rve.max_point
+        tol = 32 * np.finfo(float).eps * np.maximum(np.abs(lower), np.abs(upper))
+        if np.any(points < lower - tol) or np.any(points > upper + tol):
+            raise ValueError("The mesh must lie inside the tessellation RVE")
+        meshers = _load_meshers()
+        mesh = meshers.Mesh(
+            points=points,
+            tetrahedra=grid.cells_dict[pv.CellType.TETRA],
+            surface=grid.field_data["meshers_boundary_faces"],
+            boundary_tags=grid.field_data["meshers_boundary_tags"],
+            periodic_pairs=tuple(np.empty((0, 2), dtype=np.int64) for _ in range(3)),
+            diagnostics={},
+        )
+        grains = meshers.partition_laguerre(
+            mesh,
+            self.centers,
+            self.weights,
+            max_surface_displacement=max_surface_displacement,
+        )
+        result = pv.UnstructuredGrid(
+            {pv.CellType.TETRA: grains.tetrahedra}, grains.points
+        )
+        result.cell_data["grain_id"] = grains.regions
+        result.field_data["meshers_boundary_faces"] = grains.surface
+        result.field_data["meshers_boundary_tags"] = grains.boundary_tags
+        if len(grains.interfaces):
+            result.field_data["meshers_interfaces"] = grains.interfaces
+            result.field_data["meshers_interface_regions"] = grains.interface_regions
+        return result
 
     def open_cell_foam(
         self, strut_radius: float, *, blend: float | None = None
