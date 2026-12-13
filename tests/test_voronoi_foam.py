@@ -90,3 +90,29 @@ def test_stl_round_trip(tmp_path):
 def test_invalid_parameters(parameter, value):
     with pytest.raises(ValueError, match=parameter):
         VoronoiFoam(**{parameter: value})
+
+
+def test_tapered_strut_matches_envelope_and_end_caps():
+    """A linear radius sweep is tangent to the analytic cone between its caps."""
+    from microgen.shape.voronoi_foam import _distance
+
+    a, b = np.zeros(3), np.array([1.0, 0.0, 0.0])
+    radii = np.array([0.1, 0.3])
+    y = 0.2 / np.sqrt(1 - 0.2**2)
+    assert _distance(0.5, y, 0.0, a, b, radii) == pytest.approx(0)
+    assert _distance(1.3, 0.0, 0.0, a, b, radii) == pytest.approx(0)
+    assert _distance(-0.1, 0.0, 0.0, a, b, np.array([0.1, 1.2])) == pytest.approx(-0.1)
+
+
+def test_graded_vtk_foam_and_invalid_radii():
+    foam = VoronoiFoam(
+        cell_counts=(2, 2, 2),
+        jitter=0,
+        periodic=(False, True, True),
+        strut_radius=lambda x, y, z: 0.08 + 0.05 * x,
+    )
+    surface = foam.generate_surface_mesh(resolution=48)
+    assert surface.n_open_edges == 0 and surface.volume > 0
+    for invalid in [np.ones((2, 2)), lambda x, y, z: x, lambda x, y, z: np.nan]:
+        with pytest.raises(ValueError, match="strut_radius"):
+            foam.tessellation.open_cell_foam(invalid)

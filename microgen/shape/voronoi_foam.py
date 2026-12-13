@@ -19,18 +19,19 @@ if TYPE_CHECKING:
 
     from microgen.shape import Vector3DType
 
-    from ._types import BoundsType
+    from ._types import BoundsType, Field
 
 Array = npt.NDArray[np.float64]
 
 
-def _edge_images(tessellation: Tessellation, reach: float) -> Array:
+def _edge_images(tessellation: Tessellation, reach: float) -> tuple[Array, np.ndarray]:
     """Include every segment whose blend band can reach the primary box."""
     box = tessellation.rve
     edges = tessellation.edges - box.center
     low, high = edges.min(axis=1), edges.max(axis=1)
     limit = box.dim / 2 + reach
     copies = []
+    indices = []
     first = np.ceil((-limit - high.max(axis=0)) / box.dim).astype(int) * box.pbc
     last = np.floor((limit - low.min(axis=0)) / box.dim).astype(int) * box.pbc
     for offset in product(*(range(i, j + 1) for i, j in zip(first, last, strict=True))):
@@ -38,15 +39,29 @@ def _edge_images(tessellation: Tessellation, reach: float) -> Array:
         inside = np.all((low + shift <= limit) & (high + shift >= -limit), axis=1)
         if inside.any():
             copies.append(edges[inside] + shift)
-    return np.vstack(copies)
+            indices.append(np.flatnonzero(inside))
+    return np.vstack(copies), np.concatenate(indices)
 
 
-def _distance(x: Array, y: Array, z: Array, a: Array, b: Array) -> Array:
-    """Distance to a segment, also for sparse meshgrid coordinates."""
+def _distance(x: Array, y: Array, z: Array, a: Array, b: Array, radii: Array) -> Array:
+    """Minimize distance to the center minus the linearly varying radius."""
     dx, dy, dz = b - a
     x, y, z = x - a[0], y - a[1], z - a[2]
-    t = np.clip((x * dx + y * dy + z * dz) / (dx**2 + dy**2 + dz**2), 0, 1)
-    return np.sqrt((x - t * dx) ** 2 + (y - t * dy) ** 2 + (z - t * dz) ** 2)
+    length2 = dx**2 + dy**2 + dz**2
+    start, end = radii
+    dr = end - start
+    if dr**2 >= length2:
+        # The larger endpoint sphere contains the entire sweep.
+        t = float(dr > 0)
+    else:
+        t = (x * dx + y * dy + z * dz) / length2
+        if dr:
+            radial2 = (x - t * dx) ** 2 + (y - t * dy) ** 2 + (z - t * dz) ** 2
+            t += dr * np.sqrt(radial2 / length2 / (length2 - dr**2))
+        t = np.clip(t, 0, 1)
+    return np.sqrt((x - t * dx) ** 2 + (y - t * dy) ** 2 + (z - t * dz) ** 2) - (
+        start + t * dr
+    )
 
 
 def _pair_caps(mesh: pv.PolyData, dim: Array, wrap: Array) -> None:
@@ -109,10 +124,12 @@ class VoronoiFoam(Shape):
 
     :param dim: Box lengths along the local axes.
     :param cell_counts: Number of subdivisions along each axis.
-    :param strut_radius: Radius away from junctions.
+    :param strut_radius: Positive radius, an (N, 2) array indexed like
+        ``tessellation.edges``, or a callable of local x, y, z coordinates
+        evaluated at wrapped endpoints. Radii vary linearly along each edge.
     :param jitter: Maximum displacement along each axis as a fraction of
         half a subdivision. Zero gives a regular grid, one uses the full cell.
-    :param blend: Width of the junction blend. Defaults to the strut radius.
+    :param blend: Width of the junction blend. Defaults to the largest radius.
         Zero gives a hard union of round struts.
     :param seed: Random seed for the sites. Use None for a new layout each time.
     :param center: World coordinates of the box center.
@@ -125,7 +142,7 @@ class VoronoiFoam(Shape):
         self,
         dim: Vector3DType = (1, 1, 1),
         cell_counts: tuple[int, int, int] = (3, 3, 3),
-        strut_radius: float = 0.025,
+        strut_radius: npt.ArrayLike | Field = 0.025,
         *,
         jitter: float = 0.8,
         blend: float | None = None,
@@ -145,16 +162,12 @@ class VoronoiFoam(Shape):
             raise ValueError("dim must contain three finite positive lengths")
         if counts.shape != (3,) or counts.dtype.kind not in "iu" or np.any(counts < 1):
             raise ValueError("cell_counts must contain three positive integers")
-        if not np.isfinite(strut_radius) or strut_radius <= 0:
-            raise ValueError("strut_radius must be finite and positive")
         if not 0 <= jitter <= 1:
             raise ValueError("jitter must be in [0, 1]")
         if blend is not None and (not np.isfinite(blend) or blend < 0):
             raise ValueError("blend must be finite and nonnegative")
 
         self.dim = tuple(size)
-        self.strut_radius = strut_radius
-        self.blend = strut_radius if blend is None else blend
         self.cell_counts = tuple(counts) if tessellation is None else None
         self.jitter = jitter if tessellation is None else None
         self.seed = seed if tessellation is None else None
@@ -166,9 +179,25 @@ class VoronoiFoam(Shape):
             tessellation = Tessellation(sites, box)
         self.tessellation = tessellation
         self.periodic = tessellation.rve.pbc
-        self._segments = _edge_images(
-            tessellation, strut_radius + max(self.blend, strut_radius)
+        edges = tessellation.edges
+        if callable(strut_radius):
+            local = edges - tessellation.rve.center
+            local -= np.floor(local / size + 0.5) * size * self.periodic
+            strut_radius = strut_radius(*np.moveaxis(local, -1, 0))
+        radii = np.array(strut_radius, dtype=float, copy=True)
+        if radii.shape not in ((), edges.shape[:2]) or not np.all(
+            np.isfinite(radii) & (radii > 0)
+        ):
+            raise ValueError(
+                "strut_radius must be a positive finite scalar or an (N, 2) array"
+            )
+        self.strut_radius = float(radii) if radii.ndim == 0 else radii
+        self._max_radius = float(radii.max())
+        self.blend = self._max_radius if blend is None else blend
+        self._segments, indices = _edge_images(
+            tessellation, self._max_radius + max(self.blend, self._max_radius)
         )
+        self._radii = np.broadcast_to(radii, edges.shape[:2])[indices]
         x, y, z = size / 2
         self._set_local_frep(
             self._evaluate_local,
@@ -188,11 +217,11 @@ class VoronoiFoam(Shape):
             tree = KDTree(np.column_stack(coords))
         # The field saturates outside the blend band. Keep at least one
         # radius of positive values for interpolation across the surface.
-        band = max(self.blend, self.strut_radius)
-        reach = self.strut_radius + band
+        band = max(self.blend, self._max_radius)
+        reach = self._max_radius + band
         nearest = np.full(shape, band, dtype=float)
         weights = np.zeros(shape)
-        for a, b in self._segments:
+        for (a, b), radii in zip(self._segments, self._radii, strict=True):
             if grid:
                 lower = np.minimum(a, b) - reach
                 upper = np.maximum(a, b) + reach
@@ -208,7 +237,7 @@ class VoronoiFoam(Shape):
                 if not idx:
                     continue
                 local = (x[idx], y[idx], z[idx])
-            d = _distance(*local, a, b) - self.strut_radius
+            d = _distance(*local, a, b, radii)
             nearest[idx] = np.minimum(nearest[idx], d)
             if self.blend:
                 weights[idx] += np.maximum(self.blend - d, 0) ** 2
@@ -227,6 +256,11 @@ class VoronoiFoam(Shape):
         local = np.column_stack([v.ravel() for v in coords]).astype(float, copy=False)
         local -= np.floor(local / self.dim + 0.5) * self.dim * self.periodic
         return self._sample(tuple(local.T), grid=False).reshape(coords[0].shape)
+
+    def _strut_field(self):
+        from microgen._meshers import _load_meshers
+
+        return _load_meshers().StrutField(self._segments, self._radii, blend=self.blend)
 
     def generate_volume_mesh(
         self,
@@ -250,12 +284,10 @@ class VoronoiFoam(Shape):
                 bounds, resolution, backend=backend, **options
             )
 
-        from microgen._meshers import _load_meshers, generate_volume
+        from microgen._meshers import generate_volume
 
-        meshers = _load_meshers()
-        field = meshers.StrutField(self._segments, self.strut_radius, blend=self.blend)
         return generate_volume(
-            field,
+            self._strut_field(),
             self._local_bounds,
             options,
             default_cells=resolution - 1,
@@ -270,6 +302,7 @@ class VoronoiFoam(Shape):
         resolution: int | None = None,
         *,
         backend: str = "vtk",
+        direct: bool = False,
         **options: Any,
     ) -> pv.PolyData:
         """Mesh the foam on a grid aligned with the box.
@@ -282,7 +315,27 @@ class VoronoiFoam(Shape):
         linear volume mesh. Resolution and options follow
         :meth:`generate_volume_mesh`. Boundary tags are cell data and
         periodic node pairs index the compact surface points.
+
+        Set ``direct=True`` with Meshers to extract triangles without a
+        volume mesh. Accepts Meshers surface options including ``quality``
+        and ``reference_points`` in world coordinates.
         """
+        if direct:
+            if backend != "meshers":
+                raise ValueError("direct=True requires backend='meshers'")
+            from microgen._meshers import generate_surface
+
+            options.setdefault("cells", 49 if resolution is None else resolution - 1)
+            if bounds is not None:
+                return generate_surface(self.require_field(), bounds, options)
+            options.setdefault("periodic", self.periodic)
+            return generate_surface(
+                self._strut_field(),
+                self._local_bounds,
+                options,
+                rotation=self.orientation,
+                center=self.center,
+            )
         if backend == "meshers":
             if options.get("order", 1) != 1:
                 raise ValueError("Foam surface extraction requires order=1")
@@ -297,7 +350,7 @@ class VoronoiFoam(Shape):
             raise ValueError(f"Unknown foam surface backend: {backend!r}")
         dim = np.asarray(self.dim)
         if resolution is None:
-            resolution = max(2, int(np.ceil(3 * dim.max() / self.strut_radius)))
+            resolution = max(2, int(np.ceil(3 * dim.max() / self._radii.min())))
         if not isinstance(resolution, (int, np.integer)) or resolution < 2:
             raise ValueError("resolution must be an integer of at least two")
         if bounds is not None:
