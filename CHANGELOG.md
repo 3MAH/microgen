@@ -14,6 +14,10 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Partition periodic Tet4 solids into conforming grains with Meshers 0.4.1.
+  Request a minimum mean ratio or inspect the achieved quality and per-site
+  volumes on a best-effort mesh ([#178]).
+
 - Generate foam tetrahedra or boundary triangles with the native Meshers
   strut field, preserving the periodic pairs on each axis ([#176]).
 
@@ -231,3 +235,4 @@ Releases before 2.0 are listed on the
 [#177]: https://github.com/3MAH/microgen/pull/177
 [#175]: https://github.com/3MAH/microgen/pull/175
 [#176]: https://github.com/3MAH/microgen/pull/176
+[#178]: https://github.com/3MAH/microgen/pull/178

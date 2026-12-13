@@ -210,8 +210,10 @@ class Tessellation:
         grid: pv.UnstructuredGrid,
         *,
         max_surface_displacement: float | None = None,
+        quality_target: float | None = None,
+        require_target: bool = True,
     ) -> pv.UnstructuredGrid:
-        """Cut a nonperiodic Meshers Tet4 solid into conforming grains.
+        """Cut a Meshers Tet4 solid into conforming grains.
 
         The input must lie in this RVE in world coordinates. The output
         stores zero-based site indices in cell data ``grain_id``. Field data
@@ -219,19 +221,27 @@ class Tessellation:
         to the higher site index in ``meshers_interface_regions``. Empty
         grains keep their site index. Input solution fields are not transferred.
 
+        Periodic axes must match the RVE and span the full box along each
+        repeating direction. A grain crossing a seam keeps its site ID.
+        On a seam the interface is stored on the lower site's outward face.
+
         By default the subdivision preserves the input polyhedron. Set
         ``max_surface_displacement=0`` to improve interior elements or give
         a positive travel budget in length units to allow boundary motion.
         This can change both total and individual grain volumes.
+
+        Set ``quality_target`` to request a minimum tetrahedron mean ratio.
+        A missed target raises a Meshers error unless ``require_target=False``.
+        With a target, field data includes quality statistics and per-site
+        volumes under the ``meshers_`` prefix.
         """
         import pyvista as pv
 
         from ._meshers import _load_meshers
 
-        if any(self.rve.pbc) or any(
-            f"periodic_pairs_{axis}" in grid.field_data for axis in "xyz"
-        ):
-            raise ValueError("Grain partitioning requires a nonperiodic RVE and mesh")
+        axes = tuple(f"periodic_pairs_{axis}" in grid.field_data for axis in "xyz")
+        if axes != self.rve.pbc:
+            raise ValueError("Mesh periodic axes must match the tessellation RVE")
         if not grid.n_cells or not np.all(grid.celltypes == pv.CellType.TETRA):
             raise ValueError("Grain partitioning requires a nonempty Tet4 mesh")
         if {"meshers_parameters", "meshers_constraint_masks"} & set(grid.point_data):
@@ -245,19 +255,45 @@ class Tessellation:
         tol = 32 * np.finfo(float).eps * np.maximum(np.abs(lower), np.abs(upper))
         if np.any(points < lower - tol) or np.any(points > upper + tol):
             raise ValueError("The mesh must lie inside the tessellation RVE")
+        pairs = []
+        for i, axis in enumerate("xyz"):
+            if not axes[i]:
+                pairs.append(np.empty((0, 2), dtype=np.int64))
+                continue
+            pair = grid.field_data[f"periodic_pairs_{axis}"]
+            if (
+                pair.ndim != 2
+                or pair.shape[1] != 2
+                or not len(pair)
+                or not np.issubdtype(pair.dtype, np.integer)
+                or pair.min() < 0
+                or pair.max() >= len(points)
+            ):
+                raise ValueError("Invalid periodic node pairs")
+            lo, hi = points[pair.T]
+            if (
+                np.any(np.abs(lo[:, i] - lower[i]) > tol[i])
+                or np.any(np.abs(hi[:, i] - upper[i]) > tol[i])
+                or np.any(np.abs(hi - lo - np.eye(3)[i] * self.rve.dim) > tol)
+            ):
+                raise ValueError("Periodic node pairs must span the axis-aligned RVE")
+            pairs.append(pair)
         meshers = _load_meshers()
         mesh = meshers.Mesh(
             points=points,
             tetrahedra=grid.cells_dict[pv.CellType.TETRA],
             surface=grid.field_data["meshers_boundary_faces"],
             boundary_tags=grid.field_data["meshers_boundary_tags"],
-            periodic_pairs=tuple(np.empty((0, 2), dtype=np.int64) for _ in range(3)),
+            periodic_pairs=tuple(pairs),
             diagnostics={},
         )
         grains = meshers.partition_laguerre(
             mesh,
             self.centers,
             self.weights,
+            periodic=axes,
+            quality_target=quality_target,
+            require_target=require_target,
             max_surface_displacement=max_surface_displacement,
         )
         result = pv.UnstructuredGrid(
@@ -266,6 +302,17 @@ class Tessellation:
         result.cell_data["grain_id"] = grains.regions
         result.field_data["meshers_boundary_faces"] = grains.surface
         result.field_data["meshers_boundary_tags"] = grains.boundary_tags
+        for i, axis in enumerate("xyz"):
+            if axes[i]:
+                transform = np.eye(4)
+                transform[i, 3] = self.rve.dim[i]
+                result.field_data[f"periodic_pairs_{axis}"] = grains.periodic_pairs[i]
+                result.field_data[f"periodic_transform_{axis}"] = transform
+                result.field_data[f"periodic_shift_{axis}"] = transform[None, :3, 3]
+        if quality_target is not None:
+            result.field_data["meshers_quality_target"] = np.array([quality_target])
+            for name, value in grains.quality(quality_target).items():
+                result.field_data[f"meshers_{name}"] = np.atleast_1d(value)
         if len(grains.interfaces):
             result.field_data["meshers_interfaces"] = grains.interfaces
             result.field_data["meshers_interface_regions"] = grains.interface_regions

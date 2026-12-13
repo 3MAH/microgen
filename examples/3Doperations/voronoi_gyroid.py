@@ -18,8 +18,7 @@ spheres = pack_spheres(rve, sizes, volume_fraction=0.4)
 cells = Tessellation.from_spheres(spheres.centers, spheres.radii, rve)
 
 # %%
-# Mesh the entire sheet once. The partitioner accepts nonperiodic linear
-# tetrahedra. Turn off the default TPMS periodicity on all three axes.
+# Mesh the sheet with the same periodic axes as the tessellation.
 
 gyroid = Tpms(
     center=rve.center,
