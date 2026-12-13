@@ -136,6 +136,7 @@ Export to VTK:
 Next Steps
 ----------
 
+- See :doc:`field_slicing` for direct layer sampling, CLI slices, volumetric 3MF and dense image exchange.
 - Explore the :ref:`basic shape examples <examples_basic_shapes>`
 - Check the :ref:`TPMS examples <examples_tpms>` for all available surfaces and gradings
 - Learn about :ref:`3D operations <examples_3d_operations>` for repeating and rastering

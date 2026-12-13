@@ -24,6 +24,9 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - VTU exports retain the Meshers worker count, evaluator and number of
   surface corrections when reported by the backend ([#177]).
 
+- Export gyroid sheets as 3MF, exchange VTI fields and read NRRD volumes.
+  Slice bounded fields into masks, contours or CLI layers ([#163]).
+
 - `generate_volume_mesh(backend=...)` on `Shape`, `Tpms` and `Spinodoid`:
   `"vtk"` (default), `"mmg"` (VTK grid remeshed by
   `remesh_keeping_boundaries_for_fem`) or `"meshers"`, which meshes Tet4/Tet10
@@ -226,6 +229,7 @@ Releases before 2.0 are listed on the
 [#144]: https://github.com/3MAH/microgen/pull/144
 [#145]: https://github.com/3MAH/microgen/pull/145
 [#147]: https://github.com/3MAH/microgen/pull/147
+[#163]: https://github.com/3MAH/microgen/pull/163
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
 [#177]: https://github.com/3MAH/microgen/pull/177
