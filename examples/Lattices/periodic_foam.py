@@ -133,38 +133,3 @@ if __name__ == "__main__" and not pv.BUILDING_GALLERY:
             f"{method}   cells + edges {cells_ms:.1f} ms   mesh {mesh_ms:.1f} ms   "
             f"porosity {result['porosity']:.2%}"
         )
-
-# %%
-# Tetrahedra and matching boundary triangles
-# ------------------------------------------
-#
-# With Meshers installed, start with a small periodic box. The volume mesh
-# stores its exterior triangles in ``grid.field_data["meshers_boundary_faces"]``.
-# To get just the surface, call ``generate_surface_mesh`` instead. It runs the
-# same tetrahedral mesher and renumbers the boundary nodes.
-#
-# .. code-block:: python
-#
-#     from microgen import VoronoiFoam
-#
-#     foam = VoronoiFoam(
-#         cell_counts=(2, 2, 2), strut_radius=0.065, blend=0.05,
-#         jitter=0.75, seed=42, periodic=True,
-#     )
-#     grid = foam.generate_volume_mesh(backend="meshers", cells=40)
-#     surface = foam.generate_surface_mesh(backend="meshers", cells=40)
-#     pairs = surface.field_data["periodic_pairs_x"]
-#     tags = surface.cell_data["meshers_boundary_tags"]
-#
-# .. image:: /_static/examples/foam_meshers.png
-#    :alt: Boundary triangles of the periodic foam, including cut struts.
-#
-# The flat sections are the cuts through struts at the box faces. Each
-# triangle there has a translated copy on the opposite face.
-#
-# For a graded block, the foam inherits the periodic axes of its tessellation.
-# Choose enough cells to resolve the smallest struts. Even with ``adapt=True``,
-# a coarse starting grid can miss features or fail the geometry check.
-# Meshers 0.4 evaluates the struts and their gradients directly in Rust.
-# Check ``grid.field_data["meshers_defeaturing_moves"]`` to see how many
-# surface moves were needed during quality correction.
