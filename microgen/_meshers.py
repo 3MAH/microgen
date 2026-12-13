@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import importlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pyvista as pv
+
+from .cad import CadShape
 
 if TYPE_CHECKING:
     from scipy.spatial.transform import Rotation
@@ -25,6 +29,75 @@ def _load_meshers():
             "backend='meshers' requires the optional Meshers package. "
             "Install a tested Meshers wheel or microgen[meshers]."
         ) from error
+
+
+def mesh_assembly(
+    assembly: str | Path | CadShape, *, size: float, max_tetrahedra: int = 2_000_000
+) -> pv.UnstructuredGrid:
+    """Mesh orthogonal or shared-axis prismatic CAD solids with Meshers.
+
+    Supply a STEP or IGES path or a compound of solids. Lengths are in mm.
+    The returned Tet4 grid stores zero-based solid IDs on cells and shared
+    interface triangles with both adjacent solid and face IDs in field data.
+    """
+    meshers = _load_meshers()
+    options = {"size": size, "max_tetrahedra": max_tetrahedra}
+    if isinstance(assembly, CadShape):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "assembly.step"
+            assembly.export_step(path)
+            data = meshers.generate_assembly(path, **options)
+    else:
+        data = meshers.generate_assembly(assembly, **options)
+    grid = pv.UnstructuredGrid({pv.CellType.TETRA: data["tetrahedra"]}, data["points"])
+    grid.cell_data["solid_id"] = data["solid_ids"]
+    grid.field_data["meshers_boundary_faces"] = data["surface"]
+    grid.field_data["meshers_boundary_tags"] = data["boundary_tags"]
+    if len(data["interfaces"]):
+        for key in ("interfaces", "interface_solids", "interface_tags"):
+            grid.field_data[f"meshers_{key}"] = data[key]
+    return grid
+
+
+def remesh_patches(
+    surface: pv.PolyData,
+    *,
+    length: float,
+    patches: str = "meshers_boundary_tags",
+    iterations: int = 10,
+    feature_angle: float = 0.0,
+) -> pv.PolyData:
+    """Remesh a tagged triangle surface with Meshers, preserving patch boundaries.
+
+    Only the named integer cell labels are carried over. Set feature_angle
+    in degrees to protect sharp edges within patches (zero disables this).
+    """
+    if not surface.is_all_triangles:
+        raise ValueError("Expected a surface containing only triangles")
+    if any(key.startswith("periodic_pairs_") for key in surface.field_data):
+        raise ValueError("Patch remeshing cannot preserve periodic node pairs")
+    labels = surface.cell_data[patches]
+    if (
+        labels.ndim != 1
+        or labels.dtype.kind not in "iu"
+        or np.any(labels < 0)
+        or np.any(labels > np.iinfo(np.uint32).max)
+    ):
+        raise ValueError("Expected one unsigned 32-bit integer label per triangle")
+    data = _load_meshers().remesh_patches(
+        surface.points,
+        surface.regular_faces,
+        labels,
+        length,
+        iterations=iterations,
+        feature_angle=feature_angle,
+    )
+    result = pv.PolyData.from_regular_faces(data["points"], data["triangles"])
+    result.cell_data[patches] = data["patches"]
+    for key, value in data["diagnostics"].items():
+        if value is not None:
+            result.field_data[f"meshers_{key}"] = np.array([value])
+    return result
 
 
 def _geometry_options(bounds, options, length_scale=None):

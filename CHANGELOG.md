@@ -14,6 +14,9 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Mesh sphere packings and CAD assemblies with particle and solid IDs.
+  Remesh tagged triangle surfaces while keeping patch boundaries ([#180]).
+
 - Grade foam strut radii by endpoint and extract periodic triangle surfaces
   directly with Meshers, without generating tetrahedra ([#179]).
 
@@ -240,3 +243,4 @@ Releases before 2.0 are listed on the
 [#176]: https://github.com/3MAH/microgen/pull/176
 [#178]: https://github.com/3MAH/microgen/pull/178
 [#179]: https://github.com/3MAH/microgen/pull/179
+[#180]: https://github.com/3MAH/microgen/pull/180

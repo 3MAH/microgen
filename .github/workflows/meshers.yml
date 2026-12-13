@@ -35,13 +35,14 @@ jobs:
           python-version: "3.12"
       - if: runner.os == 'Linux'
         run: sudo apt-get install libglu1-mesa
-      - run: uv sync --extra dev --extra meshers
+      - run: uv sync --extra dev --extra meshers --extra cad
       - name: Require the released native capabilities
         run: uv run --no-sync python -c "import meshers; assert meshers.ADAPTIVE_MAPPED_INTERSECTIONS and meshers.CLOSED_MAPPED_SEAMS"
       - name: Test the installed Meshers backend
         run: >-
           uv run --no-sync pytest tests/test_meshers_backend.py tests/test_meshers_extended.py
           tests/test_meshers_partition.py tests/test_foam_meshers.py tests/test_mmg_backend.py
+          tests/test_meshers_interop.py
           -q -rs --junitxml=meshers-tests.xml
       - name: Reject skipped native regressions
         shell: bash
