@@ -88,33 +88,6 @@ def _pair_caps(mesh: pv.PolyData, dim: Array, wrap: Array) -> None:
     mesh.faces = pv.CellArray.from_regular_cells(faces)
 
 
-def _meshers_surface(grid: pv.UnstructuredGrid) -> pv.PolyData:
-    """Keep the original facet order and renumber seam pairs with the points."""
-    if not grid.n_cells:
-        return pv.PolyData()
-    faces = grid.field_data["meshers_boundary_faces"]
-    nodes, inverse = np.unique(faces.ravel(), return_inverse=True)
-    surface = pv.PolyData.from_regular_faces(grid.points[nodes], inverse.reshape(-1, 3))
-    surface.cell_data["meshers_boundary_tags"] = grid.field_data[
-        "meshers_boundary_tags"
-    ]
-    for key in ("meshers_threads", "meshers_evaluator", "meshers_defeaturing_moves"):
-        if key in grid.field_data:
-            surface.field_data[key] = grid.field_data[key]
-    for axis in "xyz":
-        name = f"periodic_pairs_{axis}"
-        if name in grid.field_data:
-            pairs = grid.field_data[name]
-            mapped = np.searchsorted(nodes, pairs)
-            if np.any(mapped >= len(nodes)) or not np.array_equal(nodes[mapped], pairs):
-                raise ValueError("Periodic pair references an interior node")
-            surface.field_data[name] = mapped
-            for prefix in ("periodic_shift_", "periodic_transform_"):
-                key = prefix + axis
-                surface.field_data[key] = grid.field_data[key]
-    return surface
-
-
 class VoronoiFoam(Shape):
     """Open-cell foam with rounded struts clipped to a rectangular box.
 
@@ -337,6 +310,8 @@ class VoronoiFoam(Shape):
                 center=self.center,
             )
         if backend == "meshers":
+            from microgen._meshers import boundary_surface
+
             if options.get("order", 1) != 1:
                 raise ValueError("Foam surface extraction requires order=1")
             grid = self.generate_volume_mesh(
@@ -345,7 +320,7 @@ class VoronoiFoam(Shape):
                 backend=backend,
                 **options,
             )
-            return _meshers_surface(grid)
+            return boundary_surface(grid)
         if backend != "vtk":
             raise ValueError(f"Unknown foam surface backend: {backend!r}")
         dim = np.asarray(self.dim)

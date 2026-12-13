@@ -2,6 +2,7 @@
 
 import importlib.metadata
 
+from ._meshers import mesh_assembly, remesh_patches
 from .box_mesh import BoxMesh, NonBoxMeshError
 from .cad import CadShape, shape_to_cad
 from .external import Mmg
@@ -121,11 +122,13 @@ __all__ = [
     "implicit_ops",
     "is_periodic",
     "mesh",
+    "mesh_assembly",
     "mesh_periodic",
     "new_geometry",
     "pack_spheres",
     "periodic_split_and_translate",
     "raster_phase",
+    "remesh_patches",
     "repeat_polydata",
     "repeat_shape",
     "rescale",

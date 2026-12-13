@@ -6,7 +6,9 @@ from dataclasses import dataclass
 
 import numpy as np
 import numpy.typing as npt
+import pyvista as pv
 
+from . import _meshers
 from .rve import Rve
 
 
@@ -24,6 +26,59 @@ class SpherePacking:
     def volume_fraction(self) -> float:
         """Sum of sphere volumes divided by the box volume."""
         return float(4 * np.pi / 3 * np.sum(self.radii**3) / np.prod(self.rve.dim))
+
+    def to_meshers_field(self):
+        """Build a native sphere union with the RVE periodicity and zero-based IDs."""
+        builder = _meshers._load_meshers().ParticleBuilder()
+        builder.add_spheres(self.centers, self.radii, np.arange(len(self.radii)))
+        builder.set_periodic([self.rve.min_point, self.rve.max_point], self.rve.pbc)
+        return builder.build()
+
+    def _mesh(self, generate, options, *, complement: bool):
+        if "periodic" in options and not np.array_equal(
+            options["periodic"], self.rve.pbc
+        ):
+            raise ValueError("Meshing periodicity must match the packing RVE")
+        options["periodic"] = self.rve.pbc
+        bounds = tuple(np.column_stack((self.rve.min_point, self.rve.max_point)).flat)
+        field = self.to_meshers_field()
+        if complement:
+            # Meshers requires finite band endpoints. The field saturates at
+            # reach, so the upper bound must strictly exceed it to keep all pores.
+            return generate(field, bounds, options, band=(0.0, 2 * field.reach))
+        mesh = generate(field, bounds, options)
+        if mesh.n_cells:
+            _, owners = field.nearest(mesh.cell_centers().points)
+            mesh.cell_data["particle_id"] = np.asarray(owners, dtype=np.uint32)
+        return mesh
+
+    def generate_volume_mesh(
+        self, *, complement: bool = False, **options
+    ) -> pv.UnstructuredGrid:
+        """Mesh the sphere union or, with complement=True, its surrounding pores.
+
+        Only sphere cells carry particle IDs. The two volumes are meshed
+        independently and need not share interface nodes.
+        """
+        return self._mesh(_meshers.generate_volume, options, complement=complement)
+
+    def generate_surface_mesh(
+        self, *, complement: bool = False, **options
+    ) -> pv.PolyData:
+        """Extract the sphere surface or the closed pore boundary with complement=True.
+
+        For pores, pass volume options. The boundary comes from a Tet4 mesh
+        so opposing cap triangles agree. Only sphere triangles carry particle
+        IDs. Their direct extraction uses linear crossings for periodic caps
+        unless linear=False is given.
+        """
+        if complement:
+            if options.get("order", 1) != 1:
+                raise ValueError("Pore surface extraction requires order=1")
+            grid = self.generate_volume_mesh(complement=True, **options)
+            return _meshers.boundary_surface(grid)
+        options.setdefault("linear", any(self.rve.pbc))
+        return self._mesh(_meshers.generate_surface, options, complement=False)
 
 
 def _neighbors(x, radii, dim, periodic, skin):

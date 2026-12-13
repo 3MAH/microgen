@@ -1,11 +1,10 @@
 .. _meshers_backend:
 
-Volume meshes with Meshers
-==========================
+Surface and volume meshes with Meshers
+======================================
 
-Install the optional Meshers 0.4 backend with ``pip install 'microgen[meshers]'``.
-These examples export tetrahedral volume meshes as VTU files, retaining
-periodic node pairs and boundary facets.
+Install the optional Meshers 0.4.1 backend with ``pip install 'microgen[meshers]'``.
+Save volume meshes as VTU files to keep periodic node pairs and boundary facets.
 
 Microgen requests one worker by default. Pass ``threads=None`` to let
 Meshers choose the worker count for native and compiled fields. NumPy
@@ -167,3 +166,138 @@ quality target, Meshers raises an error if any mean ratio falls short.
 The example accepts a best-effort result so you can inspect the count,
 ``meshers_minimum_mean_ratio`` and ``meshers_grain_volumes``. Allowing
 surface motion can change the total volume and individual grain volumes.
+
+Sphere packings
+~~~~~~~~~~~~~~~
+
+Mesh the spheres themselves with the packing's periodic axes. The two
+pieces of the sphere crossing the x boundary have the same ``particle_id``.
+
+.. code-block:: python
+
+   from microgen import Rve, pack_spheres
+
+   box = Rve(center=(2.5, 0.5, 0.5), pbc=(True, False, False))
+   packing = pack_spheres(
+       box, [0.2, 0.15], initial_centers=[[2.05, 0.5, 0.5], [2.5, 0.5, 0.5]]
+   )
+   grid = packing.generate_volume_mesh(cells=32)
+   skin = packing.generate_surface_mesh(cells=48)
+
+Each cell takes the zero-based sphere ID at its center. The mesh covers
+the union of the spheres. Touching particles have no fitted internal
+interface. For distance and ID queries, use
+``packing.to_meshers_field().nearest(points)``. Beyond the field's search
+range, Meshers returns ``meshers.NO_PARTICLE``.
+
+To mesh the pore space, pass ``complement=True``. Start with 24 equal
+spheres at random positions and let FIRE relax them in stages to 66%.
+Keep those centers and set the final fraction to 60% to open narrow
+gaps between the spheres. Both meshes use the same radii.
+
+.. code-block:: python
+
+   import numpy as np
+   from microgen import Rve, pack_spheres
+
+   box = Rve(pbc=True)
+   sizes = np.ones(24)
+   centers = None
+   for fraction in (0.56, 0.60, 0.62, 0.64, 0.65, 0.66):
+       centers = pack_spheres(
+           box, sizes, volume_fraction=fraction, initial_centers=centers, seed=42
+       ).centers
+   packing = pack_spheres(box, sizes, volume_fraction=0.60, initial_centers=centers)
+   options = dict(cells=96, threads=8, max_tetrahedra=12_000_000)
+   solid = packing.generate_volume_mesh(**options)
+   pores = packing.generate_volume_mesh(complement=True, **options)
+
+.. list-table::
+   :header-rows: 1
+
+   * - Spheres (60%)
+     - Pore space (40%)
+   * - .. image:: /_static/examples/meshers_packing.png
+          :alt: Equal spheres colored by particle ID in a periodic cube.
+     - .. image:: /_static/examples/meshers_pores.png
+          :alt: Blue pore walls with gold cross sections on the periodic faces.
+
+The smallest gap is about 0.0117 box lengths. At 96 cells per axis,
+the 24 spheres stay separate and the pore space is connected.
+Each mesh matches across opposite box faces. Meshers fits the two
+volumes independently, so their interface nodes can differ. The pore
+mesh has no ``particle_id``. Use ``generate_surface_mesh(complement=True)``
+to extract its closed Tet4 boundary with periodic pairs and face tags.
+
+Direct sphere surfaces use linear edge crossings by default on periodic
+boxes. Meshers 0.4.1 can reject analytic crossings when opposite cap
+nodes differ. Refine ``cells`` to reduce the volume error on small spheres.
+
+Dense random packing
+~~~~~~~~~~~~~~~~~~~~
+
+For a larger sample, grow 128 equal spheres in stages to 63% and
+keep their final radii.
+
+.. code-block:: python
+
+   import numpy as np
+   from microgen import Rve, pack_spheres
+
+   box = Rve(pbc=True)
+   sizes = np.ones(128)
+   centers = None
+   for fraction in (0.58, 0.60, 0.62, 0.625, 0.63):
+       packing = pack_spheres(
+           box, sizes, volume_fraction=fraction, initial_centers=centers, seed=42
+       )
+       centers = packing.centers
+
+.. image:: /_static/examples/packing_equal.png
+   :alt: A random periodic packing of 128 equal spheres at 63% solid fraction.
+   :width: 65%
+
+The figure shows the sphere geometry before meshing. The attainable
+fraction depends on the seed and particle count. A mesh can bridge
+narrow gaps even when the total volume is accurate. Check connectivity
+before using it for flow or contact analysis.
+
+CAD assemblies
+~~~~~~~~~~~~~~
+
+Pass a STEP or IGES path to ``mesh_assembly`` or install
+``microgen[cad,meshers]`` to build a compound in memory. Meshers supports
+orthogonal solids in a common frame and right prisms with parallel axes.
+Use millimetres and cut the inclusions out of the matrix before meshing.
+
+.. code-block:: python
+
+   from microgen import mesh_assembly
+   from microgen.cad import make_box, make_compound, make_cylinder
+
+   matrix = make_box((3, 2, 1.2), (0, 0, 0))
+   fibers = [
+       make_cylinder(0.32, 1.2, (x, y, 0), axis=(0, 0, 1))
+       for y in (-0.48, 0.48) for x in (-0.94, 0, 0.94)
+   ]
+   for fiber in fibers:
+       matrix = matrix.cut(fiber)
+   grid = mesh_assembly(make_compound([matrix, *fibers]), size=0.16)
+
+.. image:: /_static/examples/meshers_fibers.png
+   :alt: Six cylindrical fibers lifted out of the matrix to show the matching triangles.
+
+The fibers are lifted for display. In the mesh, adjacent solids share
+nodes. Each tetrahedron carries its ``solid_id``. The field arrays
+``meshers_interfaces``, ``meshers_interface_solids`` and
+``meshers_interface_tags`` give each shared triangle, its two solids and
+the corresponding CAD face tags.
+
+Tagged surfaces
+~~~~~~~~~~~~~~~
+
+Use ``microgen.remesh_patches(skin, length=0.1, patches="region")`` on a
+nonperiodic triangle surface with integer cell labels. Only the chosen
+labels transfer to the new mesh. Set ``feature_angle`` in degrees to keep
+sharp edges within a patch. The remesher rejects periodic node pairs
+because it cannot synchronize opposite faces.
