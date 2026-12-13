@@ -140,6 +140,33 @@ def _store_pairs(grid, periodic_pairs, shifts, rotation, center, transforms=None
                 ].copy()
 
 
+def boundary_surface(grid: pv.UnstructuredGrid) -> pv.PolyData:
+    """Keep the original facet order and renumber seam pairs with the points."""
+    if not grid.n_cells:
+        return pv.PolyData()
+    faces = grid.field_data["meshers_boundary_faces"]
+    nodes, inverse = np.unique(faces.ravel(), return_inverse=True)
+    surface = pv.PolyData.from_regular_faces(grid.points[nodes], inverse.reshape(-1, 3))
+    surface.cell_data["meshers_boundary_tags"] = grid.field_data[
+        "meshers_boundary_tags"
+    ]
+    for key in ("meshers_threads", "meshers_evaluator", "meshers_defeaturing_moves"):
+        if key in grid.field_data:
+            surface.field_data[key] = grid.field_data[key]
+    for axis in "xyz":
+        name = f"periodic_pairs_{axis}"
+        if name in grid.field_data:
+            pairs = grid.field_data[name]
+            mapped = np.searchsorted(nodes, pairs)
+            if np.any(mapped >= len(nodes)) or not np.array_equal(nodes[mapped], pairs):
+                raise ValueError("Periodic pair references an interior node")
+            surface.field_data[name] = mapped
+            for prefix in ("periodic_shift_", "periodic_transform_"):
+                key = prefix + axis
+                surface.field_data[key] = grid.field_data[key]
+    return surface
+
+
 def generate_surface(
     field,
     bounds: BoundsType,

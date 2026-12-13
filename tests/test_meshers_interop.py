@@ -46,6 +46,32 @@ def test_particle_union():
         packing.generate_volume_mesh(periodic=(False,) * 3)
 
 
+def test_pore_space():
+    """Keep the entire box outside a sphere, including the field's flat far side."""
+    box = Rve(center=(2.5, 0.5, 0.5), pbc=(True, False, False))
+    packing = pack_spheres(box, [0.2], initial_centers=[[2.05, 0.5, 0.5]])
+    volume = packing.generate_volume_mesh(cells=20, complement=True)
+    surface = packing.generate_surface_mesh(cells=20, complement=True)
+    faces = volume.field_data["meshers_boundary_faces"]
+    np.testing.assert_allclose(
+        surface.points[surface.regular_faces], volume.points[faces]
+    )
+    sphere_volume = 4 * np.pi * 0.2**3 / 3
+    for mesh in (volume, surface):
+        assert "particle_id" not in mesh.cell_data
+        assert 1 - mesh.volume == pytest.approx(sphere_volume, rel=0.02)
+        pairs = mesh.field_data["periodic_pairs_x"]
+        shifts = mesh.points[pairs[:, 1]] - mesh.points[pairs[:, 0]]
+        np.testing.assert_allclose(shifts - [1, 0, 0], 0, atol=1e-12)
+        assert "periodic_pairs_y" not in mesh.field_data
+    assert surface.n_open_edges == 0
+    assert volume.find_containing_cell([2.5, 0.1, 0.1]) >= 0
+    assert volume.find_containing_cell([2.05, 0.5, 0.5]) == -1
+    assert volume.find_containing_cell([2.95, 0.5, 0.5]) == -1
+    with pytest.raises(ValueError, match="order=1"):
+        packing.generate_surface_mesh(complement=True, order=2)
+
+
 def test_nonperiodic_packing():
     """Direct analytic extraction also works for a centered nonperiodic sphere."""
     packing = pack_spheres(Rve(pbc=False), [0.24], initial_centers=[[0, 0, 0]])

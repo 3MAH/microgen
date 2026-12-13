@@ -190,28 +190,45 @@ interface. For distance and ID queries, use
 ``packing.to_meshers_field().nearest(points)``. Beyond the field's search
 range, Meshers returns ``meshers.NO_PARTICLE``.
 
-.. image:: /_static/examples/meshers_packing.png
-   :alt: Triangular faces of 24 meshed spheres cut by the periodic box.
-
-The figure shows the exterior of a tetrahedral mesh that repeats along
-all three axes. Each sphere keeps its color across opposite faces.
-Reducing the radii by 10% after packing opens gaps that the grid can
-resolve at this resolution.
+To mesh the pore space, pass ``complement=True``. This periodic example
+alternates two sphere sizes and fills 60% of the box. Both calls use
+the same centers and radii.
 
 .. code-block:: python
 
    import numpy as np
    from microgen import Rve, pack_spheres
 
-   box = Rve(dim=(1.5, 1, 1), pbc=True)
-   sizes = np.random.default_rng(42).uniform(0.7, 1.3, 24)
-   packed = pack_spheres(box, sizes, volume_fraction=0.43, seed=8)
-   spheres = pack_spheres(box, 0.9 * packed.radii, initial_centers=packed.centers)
-   grid = spheres.generate_volume_mesh(cells=(48, 32, 32))
+   sites = np.indices((2, 2, 2)).reshape(3, -1).T
+   sizes = np.where(sites.sum(axis=1) % 2, 0.375, 1.0)
+   packing = pack_spheres(
+       Rve(pbc=True), sizes, volume_fraction=0.60, initial_centers=sites / 2 - 0.25
+   )
+   solid = packing.generate_volume_mesh(cells=36, threads=8)
+   pores = packing.generate_volume_mesh(cells=36, threads=8, complement=True)
 
-Periodic surfaces use linear edge crossings by default. Meshers 0.4.1
-can reject analytic crossings when opposite cap nodes differ. Refine
-``cells`` to reduce the volume error on small spheres.
+.. list-table::
+   :header-rows: 1
+
+   * - Spheres (60%)
+     - Pore space (40%)
+   * - .. image:: /_static/examples/meshers_packing.png
+          :alt: Eight spheres colored by particle ID in a periodic cube.
+     - .. image:: /_static/examples/meshers_pores.png
+          :alt: Blue pore walls with gold cross sections on the periodic faces.
+
+Each mesh matches across opposite box faces. Meshers fits the two
+volumes independently, so their interface nodes can differ. The pore
+mesh has no ``particle_id``. Use ``generate_surface_mesh(complement=True)``
+to extract its closed Tet4 boundary with periodic pairs and face tags.
+
+In dense random packings, a gap narrower than the mesh spacing can
+disappear even when the total volume is accurate. Check connectivity
+and refine the mesh before using it for flow or contact analysis.
+
+Direct sphere surfaces use linear edge crossings by default on periodic
+boxes. Meshers 0.4.1 can reject analytic crossings when opposite cap
+nodes differ. Refine ``cells`` to reduce the volume error on small spheres.
 
 CAD assemblies
 ~~~~~~~~~~~~~~

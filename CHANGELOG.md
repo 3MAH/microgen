@@ -14,8 +14,8 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
-- Mesh sphere packings and CAD assemblies with particle and solid IDs.
-  Remesh tagged triangle surfaces while keeping patch boundaries ([#180]).
+- Mesh spheres or the surrounding pore space in a periodic box. Keep solid
+  IDs on CAD assemblies and patch boundaries on remeshed surfaces ([#180]).
 
 - Grade foam strut radii by endpoint and extract periodic triangle surfaces
   directly with Meshers, without generating tetrahedra ([#179]).

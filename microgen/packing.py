@@ -34,7 +34,7 @@ class SpherePacking:
         builder.set_periodic([self.rve.min_point, self.rve.max_point], self.rve.pbc)
         return builder.build()
 
-    def _mesh(self, generate, options):
+    def _mesh(self, generate, options, *, complement: bool):
         if "periodic" in options and not np.array_equal(
             options["periodic"], self.rve.pbc
         ):
@@ -42,24 +42,43 @@ class SpherePacking:
         options["periodic"] = self.rve.pbc
         bounds = tuple(np.column_stack((self.rve.min_point, self.rve.max_point)).flat)
         field = self.to_meshers_field()
+        if complement:
+            # Meshers requires finite band endpoints. The field saturates at
+            # reach, so the upper bound must strictly exceed it to keep all pores.
+            return generate(field, bounds, options, band=(0.0, 2 * field.reach))
         mesh = generate(field, bounds, options)
         if mesh.n_cells:
             _, owners = field.nearest(mesh.cell_centers().points)
             mesh.cell_data["particle_id"] = np.asarray(owners, dtype=np.uint32)
         return mesh
 
-    def generate_volume_mesh(self, **options) -> pv.UnstructuredGrid:
-        """Mesh the sphere union with Meshers and label each cell at its center."""
-        return self._mesh(_meshers.generate_volume, options)
+    def generate_volume_mesh(
+        self, *, complement: bool = False, **options
+    ) -> pv.UnstructuredGrid:
+        """Mesh the sphere union or, with complement=True, its surrounding pores.
 
-    def generate_surface_mesh(self, **options) -> pv.PolyData:
-        """Extract and label triangles, using linear crossings for periodic caps.
-
-        Pass linear=False to request analytic crossings. Meshers 0.4.1 can
-        reject these when opposite caps have different nodes.
+        Only sphere cells carry particle IDs. The two volumes are meshed
+        independently and need not share interface nodes.
         """
+        return self._mesh(_meshers.generate_volume, options, complement=complement)
+
+    def generate_surface_mesh(
+        self, *, complement: bool = False, **options
+    ) -> pv.PolyData:
+        """Extract the sphere surface or the closed pore boundary with complement=True.
+
+        For pores, pass volume options. The boundary comes from a Tet4 mesh
+        so opposing cap triangles agree. Only sphere triangles carry particle
+        IDs. Their direct extraction uses linear crossings for periodic caps
+        unless linear=False is given.
+        """
+        if complement:
+            if options.get("order", 1) != 1:
+                raise ValueError("Pore surface extraction requires order=1")
+            grid = self.generate_volume_mesh(complement=True, **options)
+            return _meshers.boundary_surface(grid)
         options.setdefault("linear", any(self.rve.pbc))
-        return self._mesh(_meshers.generate_surface, options)
+        return self._mesh(_meshers.generate_surface, options, complement=False)
 
 
 def _neighbors(x, radii, dim, periodic, skin):
