@@ -14,6 +14,19 @@ if TYPE_CHECKING:
     from microgen.shape._types import BoundsType, Field
 
 
+def _load_meshers():
+    """Load the optional backend only when requested."""
+    try:
+        return importlib.import_module("meshers")
+    except ModuleNotFoundError as error:
+        if error.name != "meshers":
+            raise
+        raise ImportError(
+            "backend='meshers' requires the optional Meshers package. "
+            "Install a tested Meshers wheel or microgen[meshers]."
+        ) from error
+
+
 def generate_volume(
     field: Field,
     bounds: BoundsType | None,
@@ -73,15 +86,7 @@ def generate_volume(
         raise ValueError(
             "The shape determines its solid region; band is not a meshing option"
         )
-    try:
-        meshers = importlib.import_module("meshers")
-    except ModuleNotFoundError as error:
-        if error.name != "meshers":
-            raise
-        raise ImportError(
-            "backend='meshers' requires the optional Meshers package. "
-            "Install a tested Meshers wheel or microgen[meshers]."
-        ) from error
+    meshers = _load_meshers()
 
     if (
         constraints is not None
