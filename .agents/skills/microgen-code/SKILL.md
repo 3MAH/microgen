@@ -135,8 +135,8 @@ These have all cost real debugging time or a rejected PR. A plan that violates o
 - Docstrings are Sphinx field lists (`:param x:`, `:return:`, `:raises:`); user-facing
   changes get a `CHANGELOG.md` `[Unreleased]` line (hand them to `microgen-doc`: docstring +
   README/Overview + tutorial + changelog).
-- **Never `git commit`, `git push`, or open/comment a PR**: the user handles git (denied in
-  `.claude/settings.local.json`). Never run heavy examples or the full suite unasked; run
+- **Never `git commit`, `git push`, or open/comment a PR**: the user handles git (Claude Code
+  also denies it in `.claude/settings.local.json`). Never run heavy examples or the full suite unasked; run
   anything graphical off-screen (`pyvista.OFF_SCREEN = True`).
 - Branch state 2026-10-14: PR #144 `chore/tier2-api` (transforms: `_affine.AffineMap`,
   native params via `_rebuild_field` / `_scaled_params`, Tpms/Spinodoid world field via

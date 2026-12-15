@@ -262,8 +262,7 @@ make -C docs html
   `1e-8`, TPMS parts `sheet` / `lower skeletal` / `upper skeletal` / `surface`.
 - Transform docs must say: PyVista convention, `inplace=False` default, both modes return
   the object, rotation as a scipy `Rotation` or 3×3 matrix, `period` reset on rotation.
-- `.claude/` is git-ignored in this repository: this skill is local to the clone; copy it by
-  hand to another clone. A skill created during a session is only discovered at the next
-  session start.
-- Never commit, push or open a PR: the user handles the git workflow (denied in
-  `.claude/settings.local.json`).
+- Skills are versioned in `.agents/skills/` (`.claude/skills` is a symlink to it). A skill
+  created during a session is only discovered at the next session start.
+- Never commit, push or open a PR: the user handles the git workflow (Claude Code also
+  denies them in `.claude/settings.local.json`).
