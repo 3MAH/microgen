@@ -12,6 +12,7 @@ from microgen.shape.strut_lattice import (
     BodyCenteredCubic,
     Cubic,
     Cuboctahedron,
+    CustomLattice,
     Diamond,
     FaceCenteredCubic,
     Octahedron,
@@ -115,3 +116,31 @@ def test_lattice_mesh_for_fem_must_not_reuse_non_periodic_mesh_for_periodic_requ
     assert non_periodic_mesh is not periodic_mesh
     assert not is_periodic(non_periodic_mesh.points)
     assert is_periodic(periodic_mesh.points)
+
+
+@pytest.mark.parametrize("heights_type", [list, tuple, np.array])
+@pytest.mark.parametrize("cell_size", [2, 2.0])
+def test_custom_lattice_given_height_per_strut_must_scale_with_cell_size(
+    cell_size: float, heights_type: type
+) -> None:
+    """Each strut height is given for a unit cell and scales with the cell."""
+    base_vertices = np.array([[-0.25, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.5, 0.0]])
+    strut_vertex_pairs = np.array([[0, 1], [1, 2]])
+    strut_heights = heights_type([0.25, 0.5])
+
+    unit_lattice = CustomLattice(
+        base_vertices,
+        strut_vertex_pairs,
+        strut_radius=0.05,
+        strut_heights=strut_heights,
+    )
+    lattice = CustomLattice(
+        base_vertices,
+        strut_vertex_pairs,
+        strut_radius=0.05 * cell_size,
+        strut_heights=strut_heights,
+        cell_size=cell_size,
+    )
+
+    assert np.allclose(lattice.strut_heights, [0.5, 1.0])
+    assert np.isclose(lattice.volume, unit_lattice.volume * cell_size**3)

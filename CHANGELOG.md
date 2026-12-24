@@ -112,6 +112,11 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - The `[jupyter]` install extra and the Binder `Dockerfile`, which only served
   those notebooks ([#150]).
 
+### Fixed
+
+- A list of `strut_heights` given to `CustomLattice` is scaled by `cell_size`,
+  instead of being repeated or raising a `TypeError` ([#171]).
+
 ### To improve
 
 - Separate the three ingredients now fused in the `Tpms` class hierarchy:
@@ -228,6 +233,7 @@ Releases before 2.0 are listed on the
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
+[#171]: https://github.com/3MAH/microgen/issues/171
 [#177]: https://github.com/3MAH/microgen/pull/177
 [#175]: https://github.com/3MAH/microgen/pull/175
 [#176]: https://github.com/3MAH/microgen/pull/176
