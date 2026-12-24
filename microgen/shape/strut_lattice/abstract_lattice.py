@@ -195,7 +195,7 @@ class AbstractLattice(Shape):
         if isinstance(self._strut_heights, float):
             return [self._strut_heights * self.cell_size] * self.strut_number
 
-        return self._strut_heights * self.cell_size
+        return [height * self.cell_size for height in self._strut_heights]
 
     def _compute_rotations(self) -> list[Rotation]:
         """Computes rotation from default (1.0, 0.0, 0.0) oriented Cylinder
