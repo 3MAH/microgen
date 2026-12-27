@@ -33,8 +33,8 @@ class Polyhedron(Shape):
     The implicit field is the half-space intersection SDF for a **convex**
     polyhedron: ``f(p) = max_k (n_k · (p - c_k))``, where ``n_k`` is the
     outward unit normal of face ``k`` and ``c_k`` its centroid.  Points
-    inside all half-spaces satisfy ``f(p) < 0``.  Voronoi cells produced
-    by Neper are convex by construction, which is the primary use case.
+    inside all half-spaces satisfy ``f(p) < 0``. Voronoi and Laguerre
+    cells are convex by construction.
 
     For non-convex polyhedra the implicit field is meaningless; use
     :meth:`generate_cad` / :meth:`generate_surface_mesh` instead (those

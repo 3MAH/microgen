@@ -45,6 +45,35 @@ def show_example(
         print(plotter.camera.position)
 
 
+def show_gyroid_grains(filename):
+    """Draw the shared mesh with a distinct color for each grain."""
+    if not os.path.exists(filename):
+        print(filename + " not found")
+        return
+    skin = pv.read(filename).extract_surface(algorithm="dataset_surface")
+    # Spread consecutive site IDs across the color scale.
+    skin.cell_data["region"] = (skin.cell_data["grain_id"] * 37 + 7) % 101
+    plotter = pv.Plotter(off_screen=True, window_size=(1520, 1250))
+    plotter.set_background("#f6f8fa")
+    plotter.enable_anti_aliasing("ssaa")
+    plotter.add_mesh(
+        skin,
+        scalars="region",
+        cmap="viridis",
+        show_edges=True,
+        line_width=0.8,
+        edge_opacity=0.48,
+        edge_color="#102238",
+        show_scalar_bar=False,
+        ambient=0.35,
+        diffuse=0.67,
+    )
+    plotter.camera_position = [(1.95, 2.25, 1.77), (0.5, 0.5, 0.5), (0, 0, 1)]
+    plotter.camera.parallel_projection = True
+    plotter.camera.parallel_scale = 0.86
+    plotter.show(screenshot="examples/Gyroid-voro.png")
+
+
 example_path = "../../examples/"
 show_example(filename=example_path + "BasicShapes/shapes/shapes.stl", screenshot=True)
 show_example(filename=example_path + "BasicShapes/platon/platon.stl", screenshot=True)
@@ -81,11 +110,7 @@ show_example(
     screenshot=True,
     show_edges=False,
 )
-show_example(
-    filename=example_path + "3Doperations/voronoiGyroid/Gyroid-voro.vtk",
-    screenshot=True,
-    show_edges=False,
-)
+show_gyroid_grains(example_path + "3Doperations/voronoi_gyroid.vtu")
 show_example(
     filename=example_path + "3Doperations/voronoi/Voronoi.vtk",
     screenshot=True,
@@ -143,6 +168,6 @@ stl_files = [
     "TPMS/gyroid/gyroid.stl",
     "3Doperations/repeatGeom/repeated_geometry.stl",
     "3Doperations/Voronoi/Voronoi.vtk",
-    "3Doperations/VoronoiGyroid/Gyroid-voro.vtk",
+    "3Doperations/voronoi_gyroid.vtu",
     # "3Doperations/rasterEllipsoid/rasterEllipsoid.vtk",
 ]

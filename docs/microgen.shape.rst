@@ -52,6 +52,11 @@ microgen.shape package
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: microgen.shape.voronoi_foam
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: microgen.shape.implicit_ops
    :members:
    :undoc-members:

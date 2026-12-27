@@ -2,45 +2,53 @@
 Voronoi gyroid
 ==============
 
-Intersect each cell of a Voronoi tessellation with a gyroid sheet, then mesh
-the resulting phases with gmsh.
-
-Requires the CAD backend: ``pip install microgen[cad]``.
+Cut a gyroid sheet into grains using a weighted Voronoi (Laguerre)
+tessellation. Adjacent grains share nodes and triangular faces. Install
+``microgen[meshers]`` to run this example.
 """
 
-from microgen import Neper, Phase, Tpms, mesh
-from microgen.cad import make_compound
+import numpy as np
+
+from microgen import Rve, Tessellation, Tpms, pack_spheres
 from microgen.shape import surface_functions
 
-tess_file = "voronoi.tess"
-polyhedra = Neper.voronoi_from_tess_file(tess_file)
+rve = Rve(center=(0.5, 0.5, 0.5), dim=1, pbc=False)
+sizes = np.random.default_rng(42).uniform(0.7, 1.3, 100)
+spheres = pack_spheres(rve, sizes, volume_fraction=0.4)
+cells = Tessellation.from_spheres(spheres.centers, spheres.radii, rve)
+
+# %%
+# Mesh the entire sheet once. The partitioner accepts nonperiodic linear
+# tetrahedra. Turn off the default TPMS periodicity on all three axes.
 
 gyroid = Tpms(
-    center=(0.5, 0.5, 0.5),
+    center=rve.center,
     surface_function=surface_functions.gyroid,
     offset=0.2,
 )
-gyroid = gyroid.generate_cad(type_part="sheet")
-
-phases = []
-for polyhedron in polyhedra:
-    shape = polyhedron.generate_cad()
-    phases.append(Phase.from_cad(shape.intersect(gyroid)))
-
-compound = make_compound([phase.cad for phase in phases])
-step_file = "voronoi_gyroid.step"
-compound.export_step(step_file)
-
-vtk_file = "voronoi_gyroid.vtk"
-mesh(
-    mesh_file=step_file,
-    list_phases=phases,
-    size=0.05,
-    order=1,
-    output_file=vtk_file,
+sheet = gyroid.generate_volume_mesh(
+    type_part="sheet", backend="meshers", cells=48, periodic=rve.pbc
 )
 
 # %%
+# Allow boundary vertices to travel up to 0.01 length units during quality
+# improvement. This can change the volume of each grain. Omit the argument
+# for an exact subdivision of the original tetrahedra.
+
+grains = cells.partition_mesh(sheet, max_surface_displacement=0.01)
+grains.save("voronoi_gyroid.vtu")
+print(f"Relative volume change {grains.volume / sheet.volume - 1:.3%}")
+
+# %%
+# Each tetrahedron carries its site index. Interface triangles point from
+# the first grain in each pair toward the second. Colors distinguish grains.
+
+grain_ids = grains.cell_data["grain_id"]
+interfaces = grains.field_data["meshers_interfaces"]
+neighbors = grains.field_data["meshers_interface_regions"]
+
+# %%
 # .. image:: /_static/examples/Gyroid-voro.png
+#    :alt: Conforming triangles on the exterior of a gyroid split into grains.
 #
 # sphinx_gallery_thumbnail_path = "_static/examples/Gyroid-voro.png"

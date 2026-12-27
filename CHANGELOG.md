@@ -14,12 +14,27 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 
 ### Added
 
+- Generate foam tetrahedra or boundary triangles with the native Meshers
+  strut field, preserving the periodic pairs on each axis ([#176]).
+
+- Generate FIRE sphere packings and periodic Voronoi or Laguerre foams.
+  Use `Tessellation.partition_mesh` to cut a nonperiodic Meshers Tet4 solid
+  into grains with shared interfaces ([#175]).
+
+- VTU exports retain the Meshers worker count, evaluator and number of
+  surface corrections when reported by the backend ([#177]).
+
 - `generate_volume_mesh(backend=...)` on `Shape`, `Tpms` and `Spinodoid`:
   `"vtk"` (default), `"mmg"` (VTK grid remeshed by
   `remesh_keeping_boundaries_for_fem`) or `"meshers"`, which meshes Tet4/Tet10
   directly from the implicit field and stores periodic node pairs and boundary
   facets in `field_data`; new `[meshers]` install extra and
   `examples/TPMS/meshers/` ([#150]).
+- The Meshers backend also meshes TPMS with sampled offsets (arrays and
+  `OffsetGrading`), `CylindricalTpms`, `SphericalTpms`, `Infill`,
+  `GradedInfill` and `Sweep` (including annular sweeps with `radial_min`),
+  keeping parameter coordinates, named constraint masks and rigid periodic
+  transforms in the VTU file ([#151]).
 - `Phase.from_implicit` and `Phase.from_grid` constructors; `Phase` caches its
   sampled grid ([#144]).
 - `Phase.translate`, `Phase.rotate` and `Phase.scale` act on the implicit field,
@@ -85,14 +100,33 @@ Changes since 2.0.0b1, on the way to 2.0.0.
 - The `[all]` extra installs every optional feature (`cad`, `meshers`, `ray`)
   and no longer the development and documentation tools: contributors install
   `.[all,dev,docs]` ([#150]).
+- The `[meshers]` extra now installs Meshers 0.4. The backend uses native
+  full-turn seam closure and supports automatic worker selection with
+  `threads=None` ([#151], [#177]).
+- **Breaking:** `OffsetGrading.as_field(reference_grid)` takes the grid on which
+  the grading is sampled and normalized, and the `offset` setter interpolates
+  the samples of an array or a grading instead of calling `as_field()`. An
+  offset array must hold one finite value per grid point ([#151]).
 
 ### Removed
+
+- Removed the Neper wrapper and tessellation file reader. Both Voronoi
+  examples now generate their sites in memory ([#175]).
 
 - `rotate_pv_euler` ([#139]).
 - The Jupyter notebooks of `examples/jupyter_notebooks/` (v1 code) and the
   Binder badge.
 - The `[jupyter]` install extra and the Binder `Dockerfile`, which only served
   those notebooks ([#150]).
+
+### To improve
+
+- Separate the three ingredients now fused in the `Tpms` class hierarchy:
+  a periodic cell field (TPMS, `fourier_series`, spinodoid, implicit lattice),
+  a domain (box, cylinder, sphere, sweep, infill, with its coordinate map,
+  envelope and periodicity) and a part (sheet or skeletal, with its offset).
+  The Meshers adapters of `microgen/_meshers_tpms.py` only depend on the
+  domain and would then serve any cell field ([#151]).
 
 ## [2.0.0b1] - 2026-05-13
 
@@ -200,4 +234,8 @@ Releases before 2.0 are listed on the
 [#145]: https://github.com/3MAH/microgen/pull/145
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
+[#151]: https://github.com/3MAH/microgen/pull/151
 [#159]: https://github.com/3MAH/microgen/pull/159
+[#177]: https://github.com/3MAH/microgen/pull/177
+[#175]: https://github.com/3MAH/microgen/pull/175
+[#176]: https://github.com/3MAH/microgen/pull/176

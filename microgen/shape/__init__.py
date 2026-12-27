@@ -50,6 +50,7 @@ from .strut_lattice import (
 from .spinodoid import Spinodoid
 from .tpms import CylindricalTpms, GradedInfill, Infill, SphericalTpms, Sweep, Tpms
 from .tpms_grading import NormedDistance
+from .voronoi_foam import VoronoiFoam
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -179,6 +180,7 @@ __all__ = [
     "TruncatedCube",
     "TruncatedCuboctahedron",
     "TruncatedOctahedron",
+    "VoronoiFoam",
     "batch_smooth_union",
     "from_field",
     "implicit_ops",

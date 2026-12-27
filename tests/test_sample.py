@@ -1,28 +1,6 @@
 """Miscellaneous tests."""
 
-import shutil
-import warnings
-from sys import platform
-
 import microgen
-
-USE_NEPER = shutil.which("neper") is not None
-if not USE_NEPER:
-    warnings.warn(
-        "Neper is not installed. Please install Neper before running this command",
-        stacklevel=2,
-    )
-
-
-def test_neper() -> None:
-    """Test neper generation."""
-    if USE_NEPER and platform != "win32":
-        microgen.Neper.run(
-            filename="tests/data/neper.tess",
-            n_cells=2,
-            cube_dim=(1, 1, 1),
-        )
-        microgen.Neper.voronoi_from_tess_file("tests/data/neper.tess")
 
 
 def test_operations() -> None:

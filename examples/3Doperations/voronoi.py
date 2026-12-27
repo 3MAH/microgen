@@ -2,20 +2,22 @@
 Voronoi polycrystal
 ===================
 
-Import the cells of a Neper tessellation as polyhedra with
-:meth:`microgen.Neper.voronoi_from_tess_file`, build a CAD compound and mesh
-it with gmsh.
+Build a weighted Voronoi (Laguerre) tessellation from 100 seed positions
+and radii. Convert the cells to a CAD compound and mesh it with gmsh.
 
 Requires the CAD backend: ``pip install microgen[cad]``.
 """
 
+import numpy as np
 import pyvista as pv
 
-from microgen import Neper, Phase, mesh
+from microgen import Phase, Rve, Tessellation, mesh, pack_spheres
 from microgen.cad import make_compound
 
-tess_file = "voronoi.tess"
-polyhedra = Neper.voronoi_from_tess_file(tess_file)
+rve = Rve(center=(0.5, 0.5, 0.5), dim=1, pbc=False)
+sizes = np.random.default_rng(42).uniform(0.7, 1.3, 100)
+spheres = pack_spheres(rve, sizes, volume_fraction=0.4)
+polyhedra = Tessellation.from_spheres(spheres.centers, spheres.radii, rve).cells
 
 shapes = [poly.generate_cad() for poly in polyhedra]
 

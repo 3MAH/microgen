@@ -81,8 +81,8 @@ What you can build
       :link-type: ref
       :class-card: mg-card
 
-      Twelve preset lattices, custom and auxetic cells, octet-truss and
-      honeycomb.
+      Preset and custom lattices, honeycombs and periodic open-cell foams
+      from spheres packed with FIRE.
 
    .. grid-item-card:: Voronoi polycrystals
       :img-top: examples/3Doperations/images/thumb/sphx_glr_voronoi_thumb.png
@@ -90,8 +90,8 @@ What you can build
       :link-type: ref
       :class-card: mg-card
 
-      Neper tessellations as polyhedral grains, alone or intersected with a
-      TPMS.
+      Generate polyhedral grains from weighted seeds and intersect them
+      with a TPMS.
 
    .. grid-item-card:: Particle and fibre RVEs
       :img-top: examples/RVE/images/thumb/sphx_glr_fibres_rve_thumb.png

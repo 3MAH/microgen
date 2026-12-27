@@ -29,6 +29,9 @@ def get_example_paths(exclude_dirs: list[str]) -> list[str]:
             )
 
     paths.remove(str(Path(__file__)))
+    if find_spec("meshers") is None:
+        gyroid = Path(__file__).parent / "3Doperations" / "voronoi_gyroid.py"
+        paths = [path for path in paths if Path(path) != gyroid]
     return paths
 
 
