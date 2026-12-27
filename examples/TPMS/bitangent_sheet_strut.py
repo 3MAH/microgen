@@ -5,7 +5,10 @@ Bitangent transition from a gyroid sheet to struts
 A gyroid sheet below :math:`z = -\\pi/2` turns into a strut lattice above
 :math:`z = \\pi/2`, with a field that is :math:`C^1` across both planes.
 The construction follows the *bitangent surface* example of
-`faitps <https://codeberg.org/okaleniuk/faitps>`_; every field is a truncated
+`faitps <https://codeberg.org/okaleniuk/faitps>`_ by O. Kaleniuk (Ausheva N.,
+Sydorenko Yu., Kaleniuk O., Van den Ecker P., Gerashchenko O., 2026,
+*Strength of Materials and Theory of Structures*, 116, 120-132,
+https://doi.org/10.32347/2410-2547.2026.116.120-132); every field is a truncated
 Fourier series fitted by
 :func:`~microgen.shape.surface_functions.fit_fourier_series`:
 

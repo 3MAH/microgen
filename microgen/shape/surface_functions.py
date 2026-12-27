@@ -561,6 +561,18 @@ def fit_fourier_series(
     piecewise field switching to this series at :math:`c` is :math:`C^1` on
     the whole plane.
 
+    Building triply periodic surfaces by fitting a Fourier polynomial to
+    point values was proposed by Ausheva et al. [1]_, with the
+    `faitps <https://codeberg.org/okaleniuk/faitps>`_ code by O. Kaleniuk;
+    the derivative conditions and the smoothest interpolant are specific to
+    this function.
+
+    .. [1] Ausheva N., Sydorenko Yu., Kaleniuk O., Van den Ecker P.,
+       Gerashchenko O. (2026). Construction of 3D models for additive
+       manufacturing based on three-periodic surfaces of the Fourier
+       polynomial. *Strength of Materials and Theory of Structures*, 116,
+       120-132. https://doi.org/10.32347/2410-2547.2026.116.120-132
+
     :param points: ``(N, 3)`` points where the value is imposed
     :param values: ``(N,)`` imposed values
     :param max_harmonic: largest harmonic :math:`n` along each axis
