@@ -59,6 +59,13 @@ Changes since 2.0.0b1, on the way to 2.0.0.
   `microgen` package.
 - `examples/ImplicitShapes/gyroid_implicit_phase.py`, a tour of the
   implicit-first workflow.
+- `surface_functions.fourier_series` builds a triply periodic surface function
+  from integer Fourier modes, amplitudes and phases, usable as the
+  `surface_function` of `Tpms`; `surface_functions.fit_fourier_series` fits
+  its coefficients to values and partial derivatives (least squares, or the
+  smoothest interpolant), e.g. for C1 transitions between two cells; four
+  examples in `examples/TPMS`, including a gyroid sheet turning into struts and
+  a cylindrical gyroid doubling its cells around the axis ([#159]).
 - Sphinx-Gallery example gallery in the documentation, with interactive 3D
   scenes (PyVista), a new landing page with cards (sphinx-design), and the
   microgen colours on the `sphinx_rtd_theme` shared with fedoo and simcoon.
@@ -228,6 +235,7 @@ Releases before 2.0 are listed on the
 [#147]: https://github.com/3MAH/microgen/pull/147
 [#150]: https://github.com/3MAH/microgen/pull/150
 [#151]: https://github.com/3MAH/microgen/pull/151
+[#159]: https://github.com/3MAH/microgen/pull/159
 [#177]: https://github.com/3MAH/microgen/pull/177
 [#175]: https://github.com/3MAH/microgen/pull/175
 [#176]: https://github.com/3MAH/microgen/pull/176
