@@ -10,7 +10,7 @@ modes of the gyroid give back the same sheet as
 
 Conversely, :func:`~microgen.shape.surface_functions.fit_fourier_series`
 finds these modes from samples of the gyroid: among the 13 modes with
-harmonics up to 1 (one of each :math:`\pm m` pair), only the six gyroid
+harmonics up to 1 (one of each :math:`\\pm m` pair), only the six gyroid
 modes get a non-zero amplitude.
 """
 

@@ -17,10 +17,10 @@ remaining coefficients give the smoothest transition.
 
 This field only defines the mid-surface :math:`f = 0` of the sheet.  Its
 values are not distances: the gyroid is stretched by the polar map, and the
-transition has no reason to keep :math:`|\nabla f| = 1`, so a sheet
-:math:`|f| \le c` would be thicker where the field is flat.  The thickness is
+transition has no reason to keep :math:`|\\nabla f| = 1`, so a sheet
+:math:`|f| \\le c` would be thicker where the field is flat.  The thickness is
 therefore applied afterwards, as for the closed-form TPMS: the field is first
-normalized to a signed distance :math:`f / |\nabla f|` (first order) by
+normalized to a signed distance :math:`f / |\\nabla f|` (first order) by
 :func:`~microgen.shape.implicit_ops.normalize_to_sdf`, then
 :func:`~microgen.shape.implicit_ops.shell` keeps the points within half the
 thickness of the mid-surface.  The thickness is then a physical length, the
