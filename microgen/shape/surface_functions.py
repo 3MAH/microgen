@@ -1,4 +1,11 @@
-"""TPMS surface functions."""
+"""Periodic surface functions.
+
+Closed-form triply periodic minimal surfaces (TPMS) and 2D honeycombs, and
+generic triply periodic surfaces defined by a truncated Fourier series
+(:func:`fourier_series`, :func:`fit_fourier_series`).  The latter are triply
+periodic but, in general, not minimal: they are not TPMS in the strict sense,
+even though they are used through :class:`~microgen.shape.tpms.Tpms`.
+"""
 
 from __future__ import annotations
 
